@@ -1,0 +1,12 @@
+# builds (binaries go into GitHub releases, never into git)
+dist/
+
+# local settings and secrets
+config.json
+session.key
+reoman.key
+
+# leftovers of a self-update
+*.old
+*.new
+client.log

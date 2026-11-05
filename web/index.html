@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<title>ReoMan</title>
+<link rel="stylesheet" href="style.css">
+<script src="prefs.js"></script>
+</head>
+<body>
+<header>
+  <h1>ReoMan <small id="version"></small></h1>
+  <button id="updbadge" type="button" class="primary" hidden></button>
+  <button id="sound" class="switch" type="button" role="switch" aria-checked="false"></button>
+  <label class="master" data-i18n-title="hdr.volume"><span data-icon="sound"></span>
+    <input id="master" type="range" min="0" max="1" step="0.05" value="1">
+  </label>
+  <div id="mode" class="seg" role="group" data-i18n-title="hdr.modeTip">
+    <button type="button" data-mode="video" data-icon="video"><span class="lbl" data-i18n="mode.both"></span></button>
+    <button type="button" data-mode="audio" data-icon="ear"><span class="lbl" data-i18n="mode.only"></span></button>
+  </div>
+  <button id="pick" type="button" data-i18n="hdr.cams"></button>
+  <div id="prefs" class="prefs"></div>
+  <button id="devbtn" type="button" class="icon" data-icon="gear" data-i18n-title="hdr.devices"></button>
+  <form method="post" action="/logout"><button type="submit" class="icon" data-icon="logout" data-i18n-title="hdr.logout"></button></form>
+</header>
+
+<p id="bghint" class="hint banner" hidden></p>
+
+<dialog id="picker">
+  <form method="dialog">
+    <h2 data-i18n="picker.title"></h2>
+    <ul id="camlist" class="list"></ul>
+    <p class="hint" data-i18n="picker.hint"></p>
+    <button class="primary" data-i18n="done"></button>
+  </form>
+</dialog>
+
+<dialog id="devices">
+  <h2 data-i18n="dev.title"></h2>
+  <ul id="devlist" class="list"></ul>
+
+  <h3 data-i18n="dev.add"></h3>
+  <button id="scan" type="button" data-i18n="dev.scan"></button>
+  <ul id="scanlist" class="list"></ul>
+
+  <form id="devform" autocomplete="off">
+    <label><span data-i18n="dev.host"></span> <input name="host" placeholder="192.168.1.20" required></label>
+    <label><span data-i18n="dev.name"></span> <input name="name" data-i18n-placeholder="dev.namePh"></label>
+    <label><span data-i18n="dev.user"></span> <input name="user" value="admin" required></label>
+    <label><span data-i18n="dev.password"></span> <input name="password" type="password" autocomplete="new-password"></label>
+    <div class="row">
+      <button id="devtest" type="button" data-i18n="dev.test"></button>
+      <button class="primary" type="submit" data-i18n="dev.save"></button>
+    </div>
+    <p id="devmsg" class="msg" hidden></p>
+  </form>
+
+  <h3 data-i18n="prog.title"></h3>
+  <p id="updinfo" class="hint"></p>
+  <div class="row">
+    <button id="updcheck" type="button" data-i18n="upd.check"></button>
+    <button id="updinstall" type="button" class="primary" hidden></button>
+  </div>
+  <p id="updmsg" class="msg" hidden></p>
+
+  <form method="dialog" class="row end"><button data-i18n="close"></button></form>
+</dialog>
+
+<main id="grid">
+  <p id="empty" data-i18n-html="empty"></p>
+</main>
+
+<div class="support">
+  <a class="support-btn" href="https://ko-fi.com/pascalmontico" target="_blank" rel="noopener noreferrer" data-icon="coffee"><span data-i18n="coffee"></span></a>
+  <button id="bugbtn" class="support-btn" type="button" data-icon="bug"><span data-i18n="bug.report"></span></button>
+</div>
+
+<dialog id="bugdlg">
+  <h2 data-i18n="bug.title"></h2>
+  <p class="hint" data-i18n="bug.hint"></p>
+  <div id="bugactions" class="actions"></div>
+  <p id="bugmsg" class="msg" hidden></p>
+  <form method="dialog" class="row end"><button data-i18n="cancel"></button></form>
+</dialog>
+
+<audio id="mix" preload="none"></audio>
+
+<template id="tile-tpl">
+  <section class="tile">
+    <video playsinline muted autoplay disablepictureinpicture></video>
+    <div class="bar">
+      <span class="dot"></span>
+      <span class="name"></span>
+      <span class="state"></span>
+      <span class="badges"></span>
+      <span class="last"></span>
+    </div>
+    <div class="meter"><div class="level"></div></div>
+    <div class="controls">
+      <button class="mute icon" type="button" data-i18n-title="tile.mute"></button>
+      <input class="vol" type="range" min="0" max="3" step="0.1" value="1" data-i18n-title="tile.vol">
+      <button class="keep" type="button" data-i18n-title="tile.keep"></button>
+    </div>
+  </section>
+</template>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
