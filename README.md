@@ -10,6 +10,7 @@ cameras plays mixed together. When a battery camera falls asleep, the page recon
 <sub>Demo picture with drawn example cameras.</sub>
 
 [![Buy me a coffee](https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pascalmontico)
+[![AI-generated](https://img.shields.io/badge/code-AI--generated%20with%20Claude-D97757?logo=anthropic&logoColor=white)](#ai-generated)
 
 - Picture and sound of all chosen cameras at once, with a volume per camera (up to 300 %)
 - Sound level per camera: the frame glows red when it gets loud there, plus "loud X min ago"
@@ -283,6 +284,14 @@ MIT, see [LICENSE](LICENSE).
 ReoMan contains open source libraries (MIT and BSD licenses, among them gortsplib, mediacommon
 and pion). Their license texts are built into the program: "Open source licenses" at the bottom
 of the web page. When building, `go run scripts/licenses.go` writes them to `web/licenses.txt`.
+
+## AI-generated
+
+The code and texts of ReoMan were written with an AI (Claude by Anthropic), guided, tested and
+used every day by a human. Review it like any other code from the internet before you rely on
+it; issues and pull requests are welcome.
+
+## Trademark
 
 ReoMan is an independent project and doesn't belong to Reolink. "Reolink" is a trademark of its
 owner and is only named here to say which devices ReoMan works with.
