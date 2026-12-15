@@ -6,6 +6,10 @@ verbindet sich die Seite automatisch neu.
 
 *Unabhängiges Open-Source-Projekt, nicht von Reolink.*
 
+![ReoMan mit vier Kameras: Bild und Ton gleichzeitig, das Kinderzimmer ist gerade laut](docs/screenshot.png)
+
+<sub>Demo-Bild mit gezeichneten Beispiel-Kameras.</sub>
+
 [![Buy me a coffee](https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pascalmontico)
 
 - Bild und Ton von allen gewählten Kameras gleichzeitig, mit Lautstärke pro Kamera (bis 300 %)
