@@ -205,11 +205,11 @@ without an open window, and restarts by itself after a crash or an update.
 - **Tray icon:** while the service is set up, an icon in the taskbar's notification area shows
   whether ReoMan is running (blue = running, orange = starting or not answering, grey =
   stopped). A click opens the web page; the
-  menu (right-click) has **Open in browser**, **Restart** and **Stop** / **Start**. Restart, stop
-  and start need administrator rights, so Windows asks. The icon appears at sign-in; "Hide icon"
-  hides it until the next sign-in.
-- If the service is already running, starting ReoMan by hand shows the tray icon and opens the
-  web page instead.
+  menu (right-click) has **Open in browser**, **Restart**, **Stop** / **Start** and **Quit ReoMan**
+  (stops the service and removes the icon). These need administrator rights, so Windows asks.
+  The icon appears at sign-in.
+- Starting ReoMan by hand while the service is set up shows the tray icon and opens the web page;
+  if the service was stopped (e.g. with "Quit ReoMan"), it starts it again first.
 - By hand (as administrator): `ReoMan-<version>-win-x64.exe -service install` or
   `-service uninstall`.
 

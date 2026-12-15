@@ -77,6 +77,7 @@ const (
 	wmApp         = 0x8000
 	wmTrayIcon    = wmApp + 1
 	wmTrayRefresh = wmApp + 2
+	wmTrayQuit    = wmApp + 3
 
 	nimAdd    = 0
 	nimModify = 1
@@ -153,7 +154,7 @@ type tray struct {
 	icons     [3]windows.Handle
 	state     atomic.Int32
 	installed atomic.Bool
-	busy      atomic.Bool // a restart/stop/start is running
+	busy      atomic.Bool // a restart/stop/start/quit is running
 	shown     int32
 	taskbar   uint32 // "TaskbarCreated": Explorer restarted, add the icon again
 }
@@ -229,6 +230,9 @@ func trayWndProc(hwnd windows.HWND, msg uint32, wParam, lParam uintptr) uintptr 
 			t.check()
 			callR(procPostMessage, uintptr(t.hwnd), wmTrayRefresh, 0, 0)
 		}()
+		return 0
+	case msg == wmTrayQuit:
+		t.quit()
 		return 0
 	case msg == wmTrayRefresh:
 		if !t.installed.Load() && !t.busy.Load() {
@@ -311,7 +315,11 @@ func (t *tray) menu() {
 		add(cmdToggle, t.text["start"], control)
 	}
 	callR(procAppendMenu, m, mfSeparator, 0, 0)
-	add(cmdQuit, t.text["hide"], 0)
+	quit := uintptr(0)
+	if t.busy.Load() {
+		quit = mfGrayed
+	}
+	add(cmdQuit, t.text["quit"], quit)
 
 	var pt struct{ x, y int32 }
 	callR(procGetCursorPos, uintptr(unsafe.Pointer(&pt)))
@@ -321,15 +329,21 @@ func (t *tray) menu() {
 	case cmdOpen:
 		t.open()
 	case cmdRestart:
-		t.control("restart")
+		t.control("restart", false)
 	case cmdToggle:
 		if running {
-			t.control("stop")
+			t.control("stop", false)
 		} else {
-			t.control("start")
+			t.control("start", false)
 		}
 	case cmdQuit:
-		t.quit()
+		// stop the service, then the icon goes too. Starting ReoMan by hand
+		// starts the service again (autostartStartup).
+		if running && t.installed.Load() {
+			t.control("stop", true)
+		} else {
+			t.quit()
+		}
 	}
 }
 
@@ -345,7 +359,7 @@ func (t *tray) open() {
 }
 
 // control runs "-service restart|stop|start" with administrator rights.
-func (t *tray) control(cmd string) {
+func (t *tray) control(cmd string, quitAfter bool) {
 	if !t.busy.CompareAndSwap(false, true) {
 		return
 	}
@@ -354,6 +368,10 @@ func (t *tray) control(cmd string) {
 		err := runElevated(cmd, t.cfgPath)
 		t.busy.Store(false)
 		t.check()
+		if quitAfter && err == nil {
+			callR(procPostMessage, uintptr(t.hwnd), wmTrayQuit, 0, 0)
+			return
+		}
 		callR(procPostMessage, uintptr(t.hwnd), wmTrayRefresh, 0, 0)
 		if err != nil && err != errCancelled {
 			msg, _ := windows.UTF16PtrFromString(t.text["failed"] + "\n\n" + err.Error())
@@ -464,30 +482,30 @@ func trayTexts() map[string]string {
 	switch {
 	case lang == 0x0807 || lang == 0x1407: // German (Switzerland, Liechtenstein)
 		return map[string]string{"running": "lauft", "starting": "startet …", "stopped": "gstoppt", "busy": "bitte warte …",
-			"open": "Im Browser öffne", "restart": "Neu starte", "stop": "Beände", "start": "Starte",
-			"hide": "Symbol usblände", "failed": "Das hät nöd klappt."}
+			"open": "Im Browser öffne", "restart": "Neu starte", "stop": "Stoppe", "start": "Starte",
+			"quit": "ReoMan beände", "failed": "Das hät nöd klappt."}
 	case lang&0x3ff == 0x07:
 		return map[string]string{"running": "läuft", "starting": "startet …", "stopped": "gestoppt", "busy": "bitte warten …",
-			"open": "Im Browser öffnen", "restart": "Neu starten", "stop": "Beenden", "start": "Starten",
-			"hide": "Symbol ausblenden", "failed": "Das hat nicht geklappt."}
+			"open": "Im Browser öffnen", "restart": "Neu starten", "stop": "Anhalten", "start": "Starten",
+			"quit": "ReoMan beenden", "failed": "Das hat nicht geklappt."}
 	case lang&0x3ff == 0x0c:
 		return map[string]string{"running": "en marche", "starting": "démarrage …", "stopped": "arrêté", "busy": "patientez …",
 			"open": "Ouvrir dans le navigateur", "restart": "Redémarrer", "stop": "Arrêter", "start": "Démarrer",
-			"hide": "Masquer l'icône", "failed": "Cela n'a pas fonctionné."}
+			"quit": "Quitter ReoMan", "failed": "Cela n'a pas fonctionné."}
 	case lang&0x3ff == 0x10:
 		return map[string]string{"running": "in funzione", "starting": "avvio …", "stopped": "fermo", "busy": "attendere …",
 			"open": "Apri nel browser", "restart": "Riavvia", "stop": "Ferma", "start": "Avvia",
-			"hide": "Nascondi icona", "failed": "Non ha funzionato."}
+			"quit": "Esci da ReoMan", "failed": "Non ha funzionato."}
 	case lang&0x3ff == 0x0a:
 		return map[string]string{"running": "en marcha", "starting": "iniciando …", "stopped": "detenido", "busy": "espere …",
 			"open": "Abrir en el navegador", "restart": "Reiniciar", "stop": "Detener", "start": "Iniciar",
-			"hide": "Ocultar icono", "failed": "No ha funcionado."}
+			"quit": "Salir de ReoMan", "failed": "No ha funcionado."}
 	case lang&0x3ff == 0x16:
 		return map[string]string{"running": "a funcionar", "starting": "a iniciar …", "stopped": "parado", "busy": "aguarde …",
 			"open": "Abrir no navegador", "restart": "Reiniciar", "stop": "Parar", "start": "Iniciar",
-			"hide": "Ocultar ícone", "failed": "Não funcionou."}
+			"quit": "Sair do ReoMan", "failed": "Não funcionou."}
 	}
 	return map[string]string{"running": "running", "starting": "starting …", "stopped": "stopped", "busy": "please wait …",
 		"open": "Open in browser", "restart": "Restart", "stop": "Stop", "start": "Start",
-		"hide": "Hide icon", "failed": "That did not work."}
+		"quit": "Quit ReoMan", "failed": "That did not work."}
 }

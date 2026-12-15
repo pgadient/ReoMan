@@ -3,6 +3,12 @@
 Newest version first. A version's section becomes the text of its GitHub release
 (see `.github/workflows/release.yml`). Add a section `## <version>` before every release.
 
+## 0.1.35
+
+- Tray icon: "Quit ReoMan" stops the service and removes the icon, instead of "Hide icon".
+  Starting ReoMan by hand starts a stopped service again.
+- Updated libraries: gortsplib 5.7.1, mediacommon 2.10.1, pion/rtp 1.10.6, golang.org/x/sys 0.51.0.
+
 ## 0.1.34
 
 - First start without editing files: the web page asks for its password. From another device

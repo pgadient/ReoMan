@@ -98,6 +98,19 @@ func autostartStartup(cfg *Config) {
 		return
 	}
 	installed, running := serviceState()
+	if installed && !running && serviceUsesConfig(cfg.path) {
+		// the service was stopped ("Quit ReoMan" in the tray menu): starting
+		// ReoMan by hand starts it again instead of a second ReoMan here
+		fmt.Println("ReoMan ist als Windows-Dienst eingerichtet und wird gestartet …")
+		log.Printf("Dienst ist gestoppt - wird gestartet")
+		if err := runElevated("start", cfg.path); err != nil {
+			fmt.Println("Der Dienst konnte nicht gestartet werden:", err)
+			log.Printf("Dienst starten: %v", err)
+			time.Sleep(8 * time.Second)
+			os.Exit(1)
+		}
+		running = true
+	}
 	if running && serviceUsesConfig(cfg.path) {
 		// started by hand while the service runs: show the tray icon and the page
 		fmt.Println("ReoMan laeuft bereits als Windows-Dienst im Hintergrund. Das Symbol in der Taskleiste")
