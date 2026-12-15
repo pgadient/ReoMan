@@ -8,8 +8,8 @@ import (
 )
 
 // The Mac app has no window: started from the Finder, it opens the web page in
-// the browser. Not when launchd starts it at sign-in (see autostart_darwin.go).
-func desktopStartup(cfg *Config) {
+// the browser (on the first start the page that asks for the password). Not when\r\n// launchd starts it at sign-in (see autostart_darwin.go).
+func desktopStartup(cfg *Config, _ bool) {
 	exe, _ := os.Executable()
 	if !inAppBundle(exe) || os.Getenv("XPC_SERVICE_NAME") == launchdLabel {
 		return

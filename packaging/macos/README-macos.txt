@@ -1,92 +1,91 @@
-ReoMan für macOS
+ReoMan for macOS
 ================
 
-ReoMan ist nicht mit einem Apple-Developer-Zertifikat signiert. Beim ersten Start blockiert macOS
-das Programm deshalb, mit einer Meldung wie
+ReoMan is not signed with an Apple Developer certificate. That's why macOS blocks it on the
+first start, with a message like
 
-    „ReoMan“ kann nicht geöffnet werden, da Apple nicht überprüfen kann, ob es frei von Schadsoftware ist.
+    "ReoMan" cannot be opened because Apple cannot check it for malicious software.
 
-oder
+or
 
-    „ReoMan“ ist beschädigt und kann nicht geöffnet werden.
+    "ReoMan" is damaged and can't be opened.
 
-Nichts ist beschädigt. Diese Meldung zeigt Gatekeeper für jedes heruntergeladene Programm mit
-„Quarantäne“-Markierung, das keine Apple-Signatur hat. Unsigniert und kaputt unterscheidet sie nicht.
+Nothing is damaged. Gatekeeper shows this message for every downloaded program with a
+"quarantine" mark that has no Apple signature. It doesn't tell unsigned and broken apart.
 
 
-Schnellstart (empfohlen)
-------------------------
+Quick start (recommended)
+-------------------------
 
-1. Das Archiv entpacken (Doppelklick). Es entsteht ein Ordner „ReoMan“ mit ReoMan.app.
-2. Terminal öffnen und einmal ausführen:
+1. Unpack the archive (double-click). This creates a folder "ReoMan" with ReoMan.app.
+2. Open Terminal and run once:
 
        bash ~/Downloads/ReoMan/install.command
 
-   (Pfad anpassen, falls der Ordner woanders liegt. Man kann install.command auch ins
-   Terminal-Fenster ziehen, statt den Pfad zu tippen.)
+   (Adjust the path if the folder is somewhere else. You can also drag install.command into
+   the Terminal window instead of typing the path.)
 
-Das Skript entfernt die Quarantäne-Markierung, bietet an, ReoMan in den Ordner „Programme“ zu
-verschieben, und startet es. Ein Skript mit „bash …“ zu starten blockiert Gatekeeper nie, auch wenn
-die Datei selbst noch in Quarantäne ist. Doppelklick auf install.command im Finder geht auch;
-erscheint dabei eine Warnung „nicht verifizierter Entwickler“, einfach die bash-Zeile oben verwenden.
+The script removes the quarantine mark, offers to move ReoMan to the "Applications" folder, and
+starts it. Gatekeeper never blocks a script started with "bash …", even while the file itself is
+still in quarantine. Double-clicking install.command in Finder works too; if a warning about an
+"unidentified developer" appears, just use the bash line above.
 
-Danach startet man ReoMan wie jedes Programm (Programme, Launchpad, Spotlight).
+After that you start ReoMan like any program (Applications, Launchpad, Spotlight).
 
 
-Erster Start
-------------
+First start
+-----------
 
-ReoMan hat kein eigenes Fenster und kein Symbol im Dock: die Webseite ist das Fenster.
+ReoMan has no window of its own and no icon in the Dock: the web page is the window.
 
-- Beim allerersten Start öffnet sich config.json in TextEdit. Bei „password“ ein Passwort für die
-  Webseite eintragen (mind. 6 Zeichen), speichern und ReoMan nochmals öffnen.
-- Danach öffnet ReoMan bei jedem Start die Webseite im Browser. Von Handy und Tablet:
-  http://<IP des Mac>:8080
+- ReoMan opens the web page in the browser on every start. On the very first start it asks for
+  a password for the web page (at least 6 characters).
+- From phone and tablet: http://<IP of the Mac>:8080
 
-Einstellungen (config.json) und Logs liegen in
+Settings (config.json) and logs are in
 
     ~/Library/Application Support/ReoMan
 
-Im Finder: Gehe zu → Gehe zum Ordner … und den Pfad oben eingeben.
+In Finder: Go → Go to Folder … and enter the path above.
 
-Beenden: Aktivitätsanzeige → „reoman“ → Beenden.
+To quit: Activity Monitor → "reoman" → Quit.
 
 
-Von Hand
---------
+By hand
+-------
 
     cd ~/Downloads/ReoMan
-    xattr -dr com.apple.quarantine .        # <-- dieser Schritt hebt die Sperre auf
+    xattr -dr com.apple.quarantine .        # <-- this step lifts the block
     open ReoMan.app
 
-Wichtig: Entpacken (mit tar im Terminal oder per Doppelklick im Finder) entfernt die
-Quarantäne-Markierung NICHT. macOS überträgt sie vom heruntergeladenen Archiv auf die entpackten
-Dateien. Erst die xattr-Zeile hebt die Sperre auf, genau das macht install.command.
+Important: unpacking (with tar in Terminal or by double-click in Finder) does NOT remove the
+quarantine mark. macOS carries it over from the downloaded archive to the unpacked files. Only
+the xattr line lifts the block, which is exactly what install.command does.
 
-Ab macOS 15 (Sequoia) funktioniert „Rechtsklick → Öffnen“ nicht mehr. Alternativ:
-Systemeinstellungen → Datenschutz & Sicherheit → ganz unten „Trotzdem öffnen“, nachdem der erste
-Startversuch blockiert wurde.
+From macOS 15 (Sequoia) on, "right-click → Open" no longer works. Instead:
+System Settings → Privacy & Security → at the very bottom "Open Anyway", after the first start
+attempt was blocked.
 
 
-Im Hintergrund beim Anmelden starten
-------------------------------------
+Start in the background when signing in
+---------------------------------------
 
-In ReoMan unter ⚙ → Programm → „Mit dem Computer starten“ einschalten. ReoMan startet dann bei
-jeder Anmeldung am Mac von selbst, ohne den Browser zu öffnen. Ausschalten am gleichen Ort.
-Wird ReoMan.app danach verschoben, den Schalter einmal aus- und wieder einschalten.
+In ReoMan turn on ⚙ → Program → "Start with the computer". ReoMan then starts by itself every
+time you sign in to the Mac, without opening the browser. Turn it off in the same place.
+If you move ReoMan.app afterwards, turn the switch off and on once.
 
 
 Firewall
 --------
 
-Ist die macOS-Firewall eingeschaltet, fragt macOS beim ersten Start, ob ReoMan eingehende
-Verbindungen annehmen darf. „Erlauben“ wählen, sonst erreichen Handy und Tablet ReoMan nicht.
+If the macOS firewall is on, macOS asks on the first start whether ReoMan may accept incoming
+connections. Choose "Allow", otherwise phone and tablet can't reach ReoMan.
 
 
-Ton bei gesperrtem Handy
-------------------------
+Sound on a locked phone
+-----------------------
 
-Für den Modus „Nur Ton“ braucht ReoMan ffmpeg:
+The "Sound only" mode needs ffmpeg:
 
     brew install ffmpeg
 
@@ -94,27 +93,26 @@ Für den Modus „Nur Ton“ braucht ReoMan ffmpeg:
 Updates
 -------
 
-Auf dem Mac zeigt ReoMan nur an, dass es eine neue Version gibt. Die neue Version herunterladen,
-ReoMan beenden, ReoMan.app ersetzen und install.command nochmals ausführen. Die Einstellungen in
-Application Support bleiben erhalten.
+On the Mac ReoMan only shows that there is a new version. Download the new version, quit
+ReoMan, replace ReoMan.app and run install.command again. The settings in Application Support
+stay as they are.
 
 
-Download prüfen (optional)
---------------------------
+Check the download (optional)
+-----------------------------
 
-Ein abgebrochener Download führt zur gleichen „beschädigt“-Meldung. Prüfen, ob das Archiv
-vollständig ist:
+A broken download leads to the same "damaged" message. To check that the archive is complete:
 
-    tar -tzf ReoMan-*-macos-*.tar.gz >/dev/null && echo "Archiv ist vollständig"
+    tar -tzf ReoMan-*-macos-*.tar.gz >/dev/null && echo "archive is complete"
 
-Die SHA-256-Prüfsummen aller Dateien stehen im Release in SHA256SUMS.txt:
+The SHA-256 checksums of all files are in the release in SHA256SUMS.txt:
 
     shasum -a 256 ReoMan-*-macos-*.tar.gz
 
 
-Warum nicht signiert?
----------------------
+Why not signed?
+---------------
 
-Signieren braucht ein kostenpflichtiges Apple-Developer-Konto, und für die Notarisierung wird
-jeder Build zu Apple hochgeladen. Bis dahin ist das Entfernen der Quarantäne-Markierung
-(install.command oder die xattr-Zeile oben) der ganze Workaround.
+Signing needs a paid Apple Developer account, and for notarization every build is uploaded to
+Apple. Until then, removing the quarantine mark (install.command or the xattr line above) is the
+whole workaround.

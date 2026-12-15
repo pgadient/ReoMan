@@ -53,9 +53,13 @@ type app struct {
 
 	upd updater
 	srv *http.Server
+
+	setupCode string     // first start: one-time code for /setup from another device
+	setupMu   sync.Mutex // one password setup at a time
 }
 
 func main() {
+	setupConsole()
 	exe, _ := os.Executable()
 	cfgPath := flag.String("config", defaultConfigPath(exe), "Pfad zur Konfiguration")
 	diag := flag.Bool("diag", false, "Geraete abfragen und Rohdaten ausgeben (ohne Passwoerter), dann beenden")
@@ -63,7 +67,12 @@ func main() {
 	showVersion := flag.Bool("version", false, "Version anzeigen")
 	service := flag.String("service", "", "Windows-Dienst einrichten (install) oder entfernen (uninstall), braucht Administratorrechte")
 	result := flag.String("result", "", "intern: Datei fuer die Fehlermeldung von -service")
+	trayIcon := flag.Bool("tray", false, "Windows: Symbol im Infobereich der Taskleiste fuer den Dienst")
 	flag.Parse()
+	if *trayIcon {
+		runTray(*cfgPath)
+		return
+	}
 	if *showVersion {
 		fmt.Println("ReoMan", version)
 		return
@@ -124,7 +133,15 @@ func main() {
 	write := func(h http.HandlerFunc) http.Handler { return a.auth.require(csrfGuard(h)) }
 
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /setup", a.handleSetupPage(static))
+	mux.HandleFunc("POST /setup", a.handleSetup)
+	mux.HandleFunc("GET /api/setup", a.handleSetupInfo)
+	mux.Handle("GET /setup.js", files)
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
+		if !a.auth.configured() {
+			http.Redirect(w, r, "/setup", http.StatusSeeOther)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFileFS(w, r, static, "login.html")
 	})
@@ -184,7 +201,8 @@ func main() {
 	}
 	go a.updateLoop()
 	log.Printf("ReoMan %s laeuft auf %s (im Browser: http://<IP dieses Computers>:<Port>)", version, cfg.Listen)
-	desktopStartup(cfg) // app menu entry, browser
+	a.startSetup()
+	desktopStartup(cfg, !a.auth.configured()) // app menu entry, browser
 	if err := a.srv.Serve(ln); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}

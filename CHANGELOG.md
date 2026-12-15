@@ -1,25 +1,32 @@
-# Änderungen
+# Changelog
 
-Neueste Version zuerst. Der Abschnitt einer Version wird beim Release als Text auf GitHub
-übernommen (siehe `.github/workflows/release.yml`). Vor jedem Release hier einen Abschnitt
-`## <Version>` ergänzen.
+Newest version first. A version's section becomes the text of its GitHub release
+(see `.github/workflows/release.yml`). Add a section `## <version>` before every release.
+
+## 0.1.33
+
+- First start without editing files: the web page asks for its password. From another device
+  (e.g. a Raspberry Pi without a screen) it needs the one-time setup code that ReoMan prints
+  when it starts.
+- Windows: tray icon that shows whether ReoMan is running, with open, restart and stop/start.
+- README, changelog and release notes in English.
 
 ## 0.1.31
 
-Erste öffentliche Version.
+First public version.
 
-- Mehrere Reolink-Kameras gleichzeitig im Browser ansehen und hören, mit Lautstärke und
-  Pegelanzeige pro Kamera
-- Modus „Nur Ton“: der Ton läuft weiter, wenn das Handy gesperrt ist (braucht ffmpeg)
-- Geräte im Netzwerk suchen und direkt auf der Webseite einrichten; Passwörter werden nur
-  verschlüsselt gespeichert
-- „Kamera-Standby verhindern“ pro Kamera, damit Akku-Kameras sofort ein Bild haben
-- Stabil am Reolink-NVR: Verbindungen zum gleichen Gerät werden nacheinander aufgebaut, und eine
-  Kamera ohne Bild bremst die anderen nicht mehr aus
-- Mit dem Computer starten: Windows-Dienst, Mac-LaunchAgent, Linux-systemd
-- Programm-Icons für Windows, Mac (ReoMan.app) und Linux (App-Menü)
-- Kachelansicht passt sich an Tablets an
-- Sprachen: Deutsch, Schweizerdeutsch, Englisch, Französisch, Italienisch, Spanisch, Portugiesisch
-- Updates von GitHub: neue Versionen werden angezeigt und mit einem Klick installiert
-  (Windows und Linux; Mac mit Hinweis). Automatisch installieren lässt sich unter ⚙ → Programm
-  einschalten, standardmässig ist es aus.
+- Watch and listen to several Reolink cameras at once in the browser, with volume and sound
+  level per camera
+- "Sound only" mode: the sound keeps playing while the phone is locked (needs ffmpeg)
+- Find devices in the network and set them up right on the web page; passwords are only stored
+  encrypted
+- "Prevent camera standby" per camera, so battery cameras have a picture right away
+- Stable with the Reolink NVR: connections to the same device are set up one after the other,
+  and a camera without a picture no longer holds up the others
+- Start with the computer: Windows service, Mac LaunchAgent, Linux systemd
+- Program icons for Windows, Mac (ReoMan.app) and Linux (app menu)
+- The tile view fits tablets
+- Languages: German, Swiss German, English, French, Italian, Spanish, Portuguese
+- Updates from GitHub: new versions are shown and installed with one click (Windows and Linux;
+  Mac shows a note). Installing automatically can be turned on under ⚙ → Program, it is off by
+  default.

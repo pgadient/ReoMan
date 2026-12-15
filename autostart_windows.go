@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -98,10 +99,13 @@ func autostartStartup(cfg *Config) {
 	}
 	installed, running := serviceState()
 	if running && serviceUsesConfig(cfg.path) {
-		fmt.Println("ReoMan laeuft bereits als Windows-Dienst im Hintergrund. Im Browser oeffnen, oder")
-		fmt.Println("in den Einstellungen \"Mit dem Computer starten\" ausschalten.")
-		log.Printf("ReoMan laeuft bereits als Dienst - dieser Start wird beendet")
-		time.Sleep(8 * time.Second)
+		// started by hand while the service runs: show the tray icon and the page
+		fmt.Println("ReoMan laeuft bereits als Windows-Dienst im Hintergrund. Das Symbol in der Taskleiste")
+		fmt.Println("zeigt ihn an; die Webseite oeffnet sich im Browser.")
+		log.Printf("ReoMan laeuft bereits als Dienst - dieser Start zeigt nur das Symbol und die Webseite")
+		startTray(cfg.path)
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", localURL(cfg.Listen)).Start() //nolint:errcheck
+		time.Sleep(4 * time.Second)
 		os.Exit(0)
 	}
 	// the service was removed: seal the passwords for this user again
@@ -127,6 +131,9 @@ func (a *app) enableAutostart() (restart bool, err error) {
 	if err := runElevated("install", a.cfg.path); err != nil {
 		return false, err
 	}
+	// the tray icon shows the service from now on, also after signing in again
+	setTrayAutostart(true, a.cfg.path)
+	startTray(a.cfg.path)
 	return true, nil
 }
 
@@ -140,6 +147,7 @@ func (a *app) disableAutostart() error {
 		svcDeleted.Store(true)
 		return nil
 	}
+	setTrayAutostart(false, "")
 	if installed, _ := serviceState(); !installed {
 		return nil
 	}
@@ -242,6 +250,8 @@ func runServiceCommand(cmd, cfgPath, resultPath string) int {
 		err = installService(cfgPath)
 	case "uninstall":
 		err = uninstallService()
+	case "start", "stop", "restart": // from the tray icon
+		err = controlService(cmd)
 	default:
 		err = fmt.Errorf("unbekannt: -service %s", cmd)
 	}
@@ -353,6 +363,50 @@ func uninstallService() error {
 	}
 	defer s.Close()
 	return s.Delete()
+}
+
+// controlService starts, stops or restarts the service and waits for it.
+func controlService(cmd string) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return fmt.Errorf("Dienstverwaltung: %w", err)
+	}
+	defer m.Disconnect() //nolint:errcheck
+	s, err := m.OpenService(svcName)
+	if err != nil {
+		return fmt.Errorf("Dienst nicht eingerichtet: %w", err)
+	}
+	defer s.Close()
+	wait := func(want svc.State) error {
+		for range 60 {
+			st, err := s.Query()
+			if err != nil {
+				return err
+			}
+			if st.State == want {
+				return nil
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		return fmt.Errorf("Dienst reagiert nicht")
+	}
+	if cmd == "stop" || cmd == "restart" {
+		if st, err := s.Query(); err == nil && st.State != svc.Stopped {
+			if _, err := s.Control(svc.Stop); err != nil {
+				return fmt.Errorf("Dienst beenden: %w", err)
+			}
+			if err := wait(svc.Stopped); err != nil {
+				return err
+			}
+		}
+	}
+	if cmd == "start" || cmd == "restart" {
+		if err := s.Start(); err != nil {
+			return fmt.Errorf("Dienst starten: %w", err)
+		}
+		return wait(svc.Running)
+	}
+	return nil
 }
 
 // grant adds an allow entry for sid to a file/folder or service.

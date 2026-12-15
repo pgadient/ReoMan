@@ -51,8 +51,12 @@ exit /b 0
 set GOOS=%1
 set GOARCH=%2
 set GOARM=%~3
+rem Windows: a GUI program, so the tray icon and the service start without a console
+rem window; started by hand it opens its console itself (console_windows.go)
+set "GUI="
+if "%1"=="windows" set "GUI=-H=windowsgui"
 echo -^> dist\%4
-go build -trimpath -ldflags "-s -w -X main.version=%VER%" -o dist\%4 . || exit /b 1
+go build -trimpath -ldflags "-s -w %GUI% -X main.version=%VER%" -o dist\%4 . || exit /b 1
 copy /y dist\%4 "dist\release\ReoMan-%VER%-%5" >nul
 exit /b %errorlevel%
 

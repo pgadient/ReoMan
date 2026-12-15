@@ -481,7 +481,6 @@ func (s *Source) connect(c *gortsplib.Client, u *base.URL, m *muxer) error {
 		return err
 	}
 
-
 	var medias []*description.Media
 	var h264f *format.H264
 	var h265f *format.H265

@@ -1,6 +1,6 @@
-//go:build !darwin && !linux
+//go:build !darwin && !linux && !windows
 
 package main
 
-func desktopStartup(*Config)        {}
+func desktopStartup(*Config, bool) {}
 func startupProblem(string, error) {}

@@ -25,11 +25,12 @@ const (
 // a random secret stored in session.key and the password hash, so changing the
 // password logs everybody out.
 type auth struct {
-	passwordHash string
-	key          []byte
+	secret []byte
 
-	mu       sync.Mutex
-	failures map[string][]time.Time
+	mu           sync.Mutex
+	passwordHash string // empty until the password is set on the setup page
+	key          []byte
+	failures     map[string][]time.Time
 }
 
 func newAuth(passwordHash, keyFile string) *auth {
@@ -43,18 +44,40 @@ func newAuth(passwordHash, keyFile string) *auth {
 			log.Printf("session.key konnte nicht gespeichert werden (Login gilt nur bis zum Neustart): %v", err)
 		}
 	}
-	mac := hmac.New(sha256.New, secret)
-	mac.Write([]byte(passwordHash))
-	return &auth{passwordHash: passwordHash, key: mac.Sum(nil), failures: map[string][]time.Time{}}
+	a := &auth{secret: secret, failures: map[string][]time.Time{}}
+	a.setPassword(passwordHash)
+	return a
+}
+
+// setPassword uses a new password hash; sessions signed for the old one end.
+func (a *auth) setPassword(hash string) {
+	mac := hmac.New(sha256.New, a.secret)
+	mac.Write([]byte(hash))
+	a.mu.Lock()
+	a.passwordHash, a.key = hash, mac.Sum(nil)
+	a.mu.Unlock()
+}
+
+// configured reports whether a web password is set.
+func (a *auth) configured() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.passwordHash != ""
 }
 
 func (a *auth) sign(exp int64) string {
-	mac := hmac.New(sha256.New, a.key)
+	a.mu.Lock()
+	key := a.key
+	a.mu.Unlock()
+	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(strconv.FormatInt(exp, 10)))
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func (a *auth) valid(r *http.Request) bool {
+	if !a.configured() {
+		return false
+	}
 	c, err := r.Cookie(cookieName)
 	if err != nil {
 		return false
@@ -77,7 +100,11 @@ func (a *auth) require(next http.Handler) http.Handler {
 			return
 		}
 		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			to := "/login"
+			if !a.configured() {
+				to = "/setup"
+			}
+			http.Redirect(w, r, to, http.StatusSeeOther)
 			return
 		}
 		http.Error(w, "nicht angemeldet", http.StatusUnauthorized)
@@ -108,15 +135,27 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?e=wait", http.StatusSeeOther)
 		return
 	}
+	if !a.configured() {
+		http.Redirect(w, r, "/setup", http.StatusSeeOther)
+		return
+	}
 	pw := r.PostFormValue("password")
-	if !checkPassword(a.passwordHash, pw) {
+	a.mu.Lock()
+	hash := a.passwordHash
+	a.mu.Unlock()
+	if !checkPassword(hash, pw) {
 		a.tooManyFailures(ip, true)
 		log.Printf("falsches Passwort von %s", ip)
 		time.Sleep(time.Second)
 		http.Redirect(w, r, "/login?e=1", http.StatusSeeOther)
 		return
 	}
+	a.startSession(w, r)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
 
+// startSession signs the browser in.
+func (a *auth) startSession(w http.ResponseWriter, r *http.Request) {
 	exp := time.Now().Add(sessionLife).Unix()
 	http.SetCookie(w, &http.Cookie{
 		Name:     cookieName,
@@ -127,7 +166,6 @@ func (a *auth) handleLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteStrictMode,
 		Secure:   r.TLS != nil,
 	})
-	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (a *auth) handleLogout(w http.ResponseWriter, r *http.Request) {

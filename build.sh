@@ -17,7 +17,9 @@ rm -rf dist/release
 mkdir -p dist/release
 build() {
 	echo "-> dist/$4"
-	GOOS=$1 GOARCH=$2 GOARM=$3 go build -trimpath -ldflags "-s -w -X main.version=$VER" -o "dist/$4" .
+	# Windows: a GUI program (no console window for the tray icon and the service)
+	gui=""; [ "$1" = windows ] && gui=-H=windowsgui
+	GOOS=$1 GOARCH=$2 GOARM=$3 go build -trimpath -ldflags "-s -w $gui -X main.version=$VER" -o "dist/$4" .
 	cp "dist/$4" "dist/release/ReoMan-$VER-$5"
 }
 build windows amd64 "" reoman-windows-amd64.exe win-x64.exe

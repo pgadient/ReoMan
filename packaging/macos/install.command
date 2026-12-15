@@ -6,8 +6,8 @@ cd "$(dirname "$0")" || exit 1
 
 APP="ReoMan.app"
 if [ ! -d "$APP" ]; then
-	echo "$APP fehlt in diesem Ordner: $PWD"
-	echo "Zuerst das ganze Archiv entpacken, dann dieses Skript darin starten."
+	echo "$APP is missing in this folder: $PWD"
+	echo "Unpack the whole archive first, then start this script in it."
 	exit 1
 fi
 
@@ -17,7 +17,7 @@ chmod +x "$APP/Contents/MacOS/reoman" install.command
 
 TARGET="$PWD/$APP"
 if [ -t 0 ]; then
-	printf "ReoMan in den Ordner Programme verschieben? [J/n] "
+	printf "Move ReoMan to the Applications folder? [Y/n] "
 	read -r answer
 	case "$answer" in
 	[Nn]*) ;;
@@ -27,12 +27,12 @@ if [ -t 0 ]; then
 			xattr -dr com.apple.quarantine "/Applications/$APP" 2>/dev/null
 			TARGET="/Applications/$APP"
 		else
-			echo "Kopieren nach Programme ging nicht, ReoMan startet von hier."
+			echo "Copying to Applications did not work, ReoMan starts from here."
 		fi
 		;;
 	esac
 fi
 
-echo "ReoMan startet und öffnet die Webseite im Browser."
-echo "Einstellungen und Logs: ~/Library/Application Support/ReoMan"
+echo "ReoMan starts and opens the web page in the browser."
+echo "Settings and logs: ~/Library/Application Support/ReoMan"
 open "$TARGET"

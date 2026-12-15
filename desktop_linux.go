@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -12,7 +13,7 @@ import (
 // way an installed app appears. Only for a user in a graphical session; not for
 // root, and not under systemd (autostart), where nobody uses a menu.
 // Written again when the program has moved; nothing else is touched.
-func desktopStartup(*Config) {
+func desktopStartup(cfg *Config, setup bool) {
 	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return
 	}
@@ -52,6 +53,12 @@ func desktopStartup(*Config) {
 		"Categories=AudioVideo;Video;Network;\n"
 	if writeIfChanged(filepath.Join(data, "applications", "reoman.desktop"), []byte(entry), 0o644) || changed {
 		log.Printf("ReoMan im App-Menue eingetragen (%s)", filepath.Join(data, "applications", "reoman.desktop"))
+	}
+	// first start: open the page that asks for the password
+	if setup {
+		if err := exec.Command("xdg-open", localURL(cfg.Listen)).Start(); err != nil {
+			log.Printf("Browser oeffnen: %v", err)
+		}
 	}
 }
 

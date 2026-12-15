@@ -48,7 +48,9 @@ jobs:
           mkdir out
           build() {
             echo "-> ReoMan-$version-$4"
-            GOOS=$1 GOARCH=$2 GOARM=$3 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "out/ReoMan-$version-$4" .
+            # Windows: a GUI program (no console window for the tray icon and the service)
+            gui=""; [ "$1" = windows ] && gui=-H=windowsgui
+            GOOS=$1 GOARCH=$2 GOARM=$3 go build -trimpath -ldflags "-s -w $gui -X main.version=$version" -o "out/ReoMan-$version-$4" .
           }
           build windows amd64 "" win-x64.exe
           build windows arm64 "" win-arm64.exe

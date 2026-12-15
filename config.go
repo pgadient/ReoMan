@@ -28,8 +28,9 @@ type Config struct {
 type configFile struct {
 	// Address the web server listens on, e.g. ":8080".
 	Listen string `json:"listen"`
-	// Password for the web page, only to set or change it: on start it is
-	// replaced by PasswordHash.
+	// Password for the web page, only to set or change it by hand: on start it
+	// is replaced by PasswordHash. Without one, the web page asks for it on the
+	// first visit.
 	Password     string `json:"password,omitempty"`
 	PasswordHash string `json:"password_hash,omitempty"`
 	// Only accept clients from private networks (LAN, VPN). Strongly recommended.
@@ -97,10 +98,12 @@ type CameraConfig struct {
 }
 
 const (
+	// placeholder of older versions' template, means "no password yet"
 	passwordPlaceholder = "HIER-EIN-PASSWORT-FUER-DIE-WEBSEITE"
-	configTemplate      = `{
+	// Without a password ReoMan starts in setup mode: the web page asks for one
+	// (see setup.go).
+	configTemplate = `{
   "listen": ":8080",
-  "password": "` + passwordPlaceholder + `",
   "lan_only": true,
   "stream": "sub",
   "devices": []
@@ -114,7 +117,9 @@ func loadConfig(path string) (*Config, error) {
 		if err := os.WriteFile(path, []byte(configTemplate), 0o600); err != nil {
 			return nil, err
 		}
-		return nil, fmt.Errorf("%s wurde neu erstellt - bitte ein Passwort eintragen und neu starten", path)
+		log.Printf("%s wurde neu erstellt", path)
+		data = []byte(configTemplate)
+		err = nil
 	}
 	if err != nil {
 		return nil, err
@@ -139,7 +144,11 @@ func loadConfig(path string) (*Config, error) {
 	}
 
 	// web password: a new one in "password" replaces the stored hash
-	if c.Password != "" && c.Password != passwordPlaceholder {
+	if c.Password == passwordPlaceholder {
+		c.Password = ""
+		dirty = true
+	}
+	if c.Password != "" {
 		if len(c.Password) < 6 {
 			return nil, fmt.Errorf("%s: das Passwort fuer die Webseite braucht mind. 6 Zeichen", path)
 		}
@@ -149,9 +158,6 @@ func loadConfig(path string) (*Config, error) {
 		c.Password = ""
 		dirty = true
 		log.Printf("Passwort der Webseite wurde gesetzt und wird nur noch als Hash gespeichert")
-	}
-	if c.PasswordHash == "" {
-		return nil, fmt.Errorf("%s: bitte bei \"password\" ein Passwort fuer die Webseite eintragen", path)
 	}
 
 	// device passwords: decrypt, and seal ones still stored in plain text
@@ -280,6 +286,14 @@ func (c *Config) setMachineSecrets(on bool) error {
 	defer c.mu.Unlock()
 	c.MachineSecrets = on
 	c.secrets.machine = on
+	return c.save()
+}
+
+// setPasswordHash stores the web password set on the setup page.
+func (c *Config) setPasswordHash(hash string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.PasswordHash = hash
 	return c.save()
 }
 
