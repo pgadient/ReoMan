@@ -11,7 +11,8 @@ import (
 	"sync"
 )
 
-// Config is read from config.json next to the program. Devices and the
+// Config is read from config.json next to the program (Mac app: in
+// ~/Library/Application Support/ReoMan, see desktop.go). Devices and the
 // "Dauerbetrieb" switches can also be changed from the web page; the file is
 // then rewritten. Passwords are never stored in plain text: the web password
 // as a hash, device passwords sealed (see secret.go).
@@ -55,6 +56,10 @@ type configFile struct {
 
 	// Where "Report bug" mails go. Default: debug@pcproblem.ch.
 	SupportEmail string `json:"support_email,omitempty"`
+
+	// Windows: device passwords are sealed for this computer, because ReoMan
+	// runs as a service with its own account. Set and cleared by ReoMan.
+	MachineSecrets bool `json:"machine_secrets,omitempty"`
 
 	// Deprecated: single device of older versions, moved into Devices on load.
 	NVR *DeviceConfig `json:"nvr,omitempty"`
@@ -122,6 +127,7 @@ func loadConfig(path string) (*Config, error) {
 	if err := json.Unmarshal(data, &c.configFile); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	c.secrets.machine = c.MachineSecrets
 	dirty := false
 	if c.NVR != nil {
 		if c.NVR.Host != "" && c.device(c.NVR.Host) == nil {
@@ -256,5 +262,22 @@ func (c *Config) setKeepAlive(id string, on bool) error {
 	if on {
 		c.KeepAlive = append(c.KeepAlive, id)
 	}
+	return c.save()
+}
+
+// setMachineSecrets seals the device passwords for the computer (Windows
+// service) or again for the user account.
+func (c *Config) setMachineSecrets(on bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.MachineSecrets = on
+	c.secrets.machine = on
+	return c.save()
+}
+
+func (c *Config) setFFmpeg(path string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.FFmpeg = path
 	return c.save()
 }

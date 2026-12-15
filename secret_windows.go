@@ -24,9 +24,15 @@ func blobBytes(b *windows.DataBlob) []byte {
 	return append([]byte(nil), unsafe.Slice(b.Data, b.Size)...)
 }
 
-func dpapiProtect(plain []byte) ([]byte, error) {
+// machine: bound to this computer instead of the user account, so the Windows
+// service (its own account) can read the passwords too.
+func dpapiProtect(plain []byte, machine bool) ([]byte, error) {
 	var out windows.DataBlob
-	err := windows.CryptProtectData(blob(plain), nil, blob(dpapiEntropy), 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, &out)
+	flags := uint32(windows.CRYPTPROTECT_UI_FORBIDDEN)
+	if machine {
+		flags |= windows.CRYPTPROTECT_LOCAL_MACHINE
+	}
+	err := windows.CryptProtectData(blob(plain), nil, blob(dpapiEntropy), 0, nil, flags, &out)
 	if err != nil {
 		return nil, err
 	}

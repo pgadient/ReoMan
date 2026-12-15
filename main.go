@@ -57,18 +57,25 @@ type app struct {
 
 func main() {
 	exe, _ := os.Executable()
-	cfgPath := flag.String("config", filepath.Join(filepath.Dir(exe), "config.json"), "Pfad zur Konfiguration")
+	cfgPath := flag.String("config", defaultConfigPath(exe), "Pfad zur Konfiguration")
 	diag := flag.Bool("diag", false, "Geraete abfragen und Rohdaten ausgeben (ohne Passwoerter), dann beenden")
 	probe := flag.String("probe", "", "eine Kamera 40 s lang mitschneiden und messen, z. B. 192.168.1.20#3")
 	showVersion := flag.Bool("version", false, "Version anzeigen")
+	service := flag.String("service", "", "Windows-Dienst einrichten (install) oder entfernen (uninstall), braucht Administratorrechte")
+	result := flag.String("result", "", "intern: Datei fuer die Fehlermeldung von -service")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("ReoMan", version)
 		return
 	}
+	if *service != "" {
+		openServerLog(filepath.Dir(*cfgPath))
+		os.Exit(runServiceCommand(*service, *cfgPath, *result))
+	}
 
 	cfg, err := loadConfig(*cfgPath)
 	if err != nil {
+		startupProblem(*cfgPath, err)
 		log.Fatal(err)
 	}
 	if !*diag && *probe == "" {
@@ -84,6 +91,8 @@ func main() {
 		runProbe(cfg, host, max(n, 1), cfg.Stream, 40)
 		return
 	}
+	autostartStartup(cfg)
+	startServiceHandler() // Windows wants an answer within 30 s
 
 	a := &app{
 		cfg:      cfg,
@@ -125,6 +134,18 @@ func main() {
 	mux.Handle("GET /i18n.js", files)
 	mux.Handle("GET /prefs.js", files)
 	mux.Handle("GET /style.css", files)
+	// icons and manifest without login: browsers fetch them without the cookie,
+	// and the login page shows the logo too
+	mux.Handle("GET /icons/", files)
+	// licenses of the included software (written by scripts/licenses.go)
+	mux.Handle("GET /licenses.txt", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		files.ServeHTTP(w, r)
+	}))
+	mux.Handle("GET /manifest.webmanifest", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/manifest+json")
+		files.ServeHTTP(w, r)
+	}))
 
 	mux.Handle("GET /", a.auth.require(files))
 	mux.Handle("GET /api/info", api(a.handleInfo))
@@ -143,6 +164,8 @@ func main() {
 	mux.Handle("GET /api/logs", api(a.handleLogs))
 	mux.Handle("POST /api/update/check", write(a.handleUpdateCheck))
 	mux.Handle("POST /api/update/install", write(a.handleUpdateInstall))
+	mux.Handle("GET /api/autostart", api(a.handleAutostart))
+	mux.Handle("POST /api/autostart", write(a.handleAutostartSet))
 
 	var h http.Handler = mux
 	h = securityHeaders(h)
@@ -160,6 +183,7 @@ func main() {
 	}
 	go a.updateLoop()
 	log.Printf("ReoMan %s laeuft auf %s (im Browser: http://<IP dieses Computers>:<Port>)", version, cfg.Listen)
+	desktopStartup(cfg) // app menu entry, browser
 	if err := a.srv.Serve(ln); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}

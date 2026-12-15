@@ -32,5 +32,7 @@ body:
       label: Logs
       description: |
         "Report bug" → "Copy logs" in ReoMan, then paste here. Logs contain no
-        passwords, but please have a quick look before posting.
+        passwords, but they do contain camera names and local IP addresses: this
+        page is public, so have a look before posting and replace what you don't
+        want to share.
       render: text

@@ -18,6 +18,10 @@ README under *Sicherheit*. In short:
 - **No plain-text passwords.** Device passwords are encrypted: with DPAPI on
   Windows, with AES-256-GCM and a random key in `reoman.key` on macOS/Linux.
   They stay on the server and are never sent to the browser.
+- **Windows service** ("start with the computer") runs as the virtual account
+  `NT SERVICE\ReoMan`, not as administrator or SYSTEM. It may only change its
+  own folder, read ffmpeg's folder and delete its own service. For it, device
+  passwords are sealed with DPAPI for the computer instead of the user.
 - **Bug reports** remove device passwords and other credentials from the logs
   before they are shown.
 - **No cross-site requests.** Changes need a custom header; a strict Content

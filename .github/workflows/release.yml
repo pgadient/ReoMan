@@ -35,6 +35,7 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
+          go run scripts/licenses.go
           go vet ./...
           go test ./...
       # Go builds every platform from here. The names are what the self-update
@@ -56,6 +57,19 @@ jobs:
           build linux   amd64 "" linux-x86_64
           build linux   arm64 "" linux-aarch64
           build linux   arm   7  linux-armv7
+          # Mac: a folder "ReoMan" with ReoMan.app (program, icon, Info.plist),
+          # install.command and README-macos.txt (how to get past Gatekeeper) as .tar.gz
+          for v in macos-arm64 macos-x64; do
+            tmp=$(mktemp -d)
+            app="$tmp/ReoMan/ReoMan.app/Contents"
+            mkdir -p "$app/MacOS" "$app/Resources"
+            mv "out/ReoMan-$version-$v" "$app/MacOS/reoman"
+            cp packaging/macos/reoman.icns "$app/Resources/"
+            sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Info.plist"
+            cp packaging/macos/install.command packaging/macos/README-macos.txt "$tmp/ReoMan/"
+            chmod 755 "$app/MacOS/reoman" "$tmp/ReoMan/install.command"
+            tar -czf "out/ReoMan-$version-$v.tar.gz" --owner=0 --group=0 -C "$tmp" ReoMan
+          done
           cd out && sha256sum ReoMan-* > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

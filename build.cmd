@@ -25,6 +25,7 @@ mklink /J "%WORK%" "%SRC%" >nul || (echo mklink fehlgeschlagen & exit /b 1)
 pushd "%WORK%"
 
 set CGO_ENABLED=0
+go run scripts/licenses.go || goto :fail
 go vet ./... || goto :fail
 go test ./... || goto :fail
 if exist dist\release rmdir /s /q dist\release
@@ -37,6 +38,8 @@ call :build darwin  arm64 ""  reoman-mac-apple         macos-arm64   || goto :fa
 call :build linux   amd64 ""  reoman-linux-amd64       linux-x86_64  || goto :fail
 call :build linux   arm64 ""  reoman-linux-arm64       linux-aarch64 || goto :fail
 call :build linux   arm   7   reoman-linux-armv7       linux-armv7   || goto :fail
+call :macpkg reoman-mac-apple macos-arm64 || goto :fail
+call :macpkg reoman-mac-intel macos-x64   || goto :fail
 
 popd
 rmdir "%WORK%"
@@ -52,6 +55,29 @@ echo -^> dist\%4
 go build -trimpath -ldflags "-s -w -X main.version=%VER%" -o dist\%4 . || exit /b 1
 copy /y dist\%4 "dist\release\ReoMan-%VER%-%5" >nul
 exit /b %errorlevel%
+
+rem Mac: a folder "ReoMan" with ReoMan.app (program, icon, Info.plist), install.command
+rem and README-macos.txt as .tar.gz. tar takes the file modes from an mtree list, so
+rem the program and the script stay executable.
+:macpkg
+echo -^> dist\release\ReoMan-%VER%-%2.tar.gz
+set "MT=dist\mac-%2.mtree"
+set "A=ReoMan/ReoMan.app/Contents"
+powershell -NoProfile -Command "[IO.File]::WriteAllText('dist\Info.plist', [IO.File]::ReadAllText('packaging\macos\Info.plist').Replace('@VERSION@', '%VER%'))" || exit /b 1
+>"%MT%" echo #mtree
+>>"%MT%" echo ReoMan type=dir mode=0755 uid=0 gid=0
+>>"%MT%" echo ReoMan/ReoMan.app type=dir mode=0755 uid=0 gid=0
+>>"%MT%" echo %A% type=dir mode=0755 uid=0 gid=0
+>>"%MT%" echo %A%/MacOS type=dir mode=0755 uid=0 gid=0
+>>"%MT%" echo %A%/Resources type=dir mode=0755 uid=0 gid=0
+>>"%MT%" echo %A%/Info.plist type=file mode=0644 uid=0 gid=0 contents=dist/Info.plist
+>>"%MT%" echo %A%/MacOS/reoman type=file mode=0755 uid=0 gid=0 contents=dist/%1
+>>"%MT%" echo %A%/Resources/reoman.icns type=file mode=0644 uid=0 gid=0 contents=packaging/macos/reoman.icns
+>>"%MT%" echo ReoMan/install.command type=file mode=0755 uid=0 gid=0 contents=packaging/macos/install.command
+>>"%MT%" echo ReoMan/README-macos.txt type=file mode=0644 uid=0 gid=0 contents=packaging/macos/README-macos.txt
+tar -czf "dist\release\ReoMan-%VER%-%2.tar.gz" "@%MT%" || exit /b 1
+del "%MT%" "dist\Info.plist" "dist\release\ReoMan-%VER%-%2"
+exit /b 0
 
 :fail
 popd

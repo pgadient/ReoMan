@@ -222,6 +222,16 @@ type session struct {
 	activated chan struct{} // closed when its first picture is published
 }
 
+// hadPicture reports whether the connection delivered a picture.
+func (ss *session) hadPicture() bool {
+	select {
+	case <-ss.activated:
+		return true
+	default:
+		return false
+	}
+}
+
 func (s *Source) startSession() *session {
 	s.mu.Lock()
 	s.gen++
@@ -260,20 +270,21 @@ func (s *Source) run() {
 		case err := <-cur.done:
 			lasted := time.Since(cur.started)
 			s.sessionEnded(cur, err, lasted)
+			hadPicture := cur.hadPicture()
 			cur = nil
-			if lasted > 30*time.Second {
+			if hadPicture || lasted > 30*time.Second {
+				// the camera works: the long pauses are only for channels
+				// that never deliver
 				backoff = time.Second
 			}
-			if errors.Is(err, errStalled) {
+			if errors.Is(err, errStalled) && hadPicture {
 				// the camera stopped sending: asking again wakes it up
 				log.Printf("[%s] %v nach %v - verbinde sofort neu", s.Name, err, lasted.Round(time.Second))
 				continue
 			}
 			log.Printf("[%s] stream beendet: %v - neuer Versuch in %v", s.Name, err, backoff)
 			time.Sleep(backoff)
-			if backoff < 5*time.Second {
-				backoff += time.Second
-			}
+			backoff = nextBackoff(backoff)
 
 		case <-preopen:
 			// shortly before the NVR cuts the picture: open the next connection
@@ -294,6 +305,17 @@ func (s *Source) run() {
 			}
 		}
 	}
+}
+
+// nextBackoff: a few quick tries (a waking camera), then longer and longer
+// pauses. Every attempt costs the NVR several seconds in which its other
+// streams stand still (see deviceGate), so a channel without a camera must
+// not keep asking.
+func nextBackoff(d time.Duration) time.Duration {
+	if d < 5*time.Second {
+		return d + time.Second
+	}
+	return min(2*d, 2*time.Minute)
 }
 
 // preopenAfter returns when to open the next connection, or 0.
@@ -404,53 +426,21 @@ func (s *Source) session(ctx context.Context, ss *session) error {
 	}
 	tcp := gortsplib.ProtocolTCP
 	c := gortsplib.Client{
-		Scheme:      u.Scheme,
-		Host:        u.Host,
-		Protocol:    &tcp,
-		ReadTimeout: 8 * time.Second,
+		Scheme:   u.Scheme,
+		Host:     u.Host,
+		Protocol: &tcp,
+		// Requests: a Reolink NVR sometimes takes ~9 s for a DESCRIBE.
+		// A stream that goes quiet is caught much earlier by stalled().
+		ReadTimeout: requestTimeout,
 	}
-	if err := c.Start(); err != nil {
-		return err
+	m := &muxer{src: s, gen: ss.gen, activated: ss.activated, gate: gateFor(u.Host)}
+	if err := m.gate.acquire(ctx); err != nil {
+		return errReplaced
 	}
+	err = s.connect(&c, u, m)
+	m.gate.release()
 	defer c.Close()
-
-	desc, _, err := c.Describe(u)
 	if err != nil {
-		return err
-	}
-
-	m := &muxer{src: s, gen: ss.gen, activated: ss.activated}
-
-	var medias []*description.Media
-	var h264f *format.H264
-	var h265f *format.H265
-	if medi := desc.FindFormat(&h264f); medi != nil {
-		m.videoMedia, m.videoFormat = medi, h264f
-		m.sps, m.pps = h264f.SPS, h264f.PPS
-	} else if medi := desc.FindFormat(&h265f); medi != nil {
-		m.videoMedia, m.videoFormat = medi, h265f
-		m.vps, m.sps, m.pps = h265f.VPS, h265f.SPS, h265f.PPS
-	} else {
-		return errors.New("kein H.264/H.265 Video im Stream")
-	}
-	medias = append(medias, m.videoMedia)
-
-	var aacf *format.MPEG4Audio
-	if medi := desc.FindFormat(&aacf); medi != nil && aacf.Config != nil {
-		m.audioMedia, m.audioFormat = medi, aacf
-		medias = append(medias, medi)
-	} else {
-		log.Printf("[%s] kein AAC-Ton im Stream", s.Name)
-	}
-
-	if err := c.SetupAll(desc.BaseURL, medias); err != nil {
-		return err
-	}
-	if err := m.setup(&c); err != nil {
-		return err
-	}
-	m.since = time.Now()
-	if _, err := c.Play(nil); err != nil {
 		return err
 	}
 	log.Printf("[%s] verbunden", s.Name)
@@ -480,12 +470,121 @@ func (s *Source) session(ctx context.Context, ss *session) error {
 	}
 }
 
+// connect sets up and starts one RTSP connection. The caller holds the gate
+// of the device.
+func (s *Source) connect(c *gortsplib.Client, u *base.URL, m *muxer) error {
+	if err := c.Start(); err != nil {
+		return err
+	}
+	desc, _, err := c.Describe(u)
+	if err != nil {
+		return err
+	}
+
+
+	var medias []*description.Media
+	var h264f *format.H264
+	var h265f *format.H265
+	if medi := desc.FindFormat(&h264f); medi != nil {
+		m.videoMedia, m.videoFormat = medi, h264f
+		m.sps, m.pps = h264f.SPS, h264f.PPS
+	} else if medi := desc.FindFormat(&h265f); medi != nil {
+		m.videoMedia, m.videoFormat = medi, h265f
+		m.vps, m.sps, m.pps = h265f.VPS, h265f.SPS, h265f.PPS
+	} else {
+		return errors.New("kein H.264/H.265 Video im Stream")
+	}
+	medias = append(medias, m.videoMedia)
+
+	var aacf *format.MPEG4Audio
+	if medi := desc.FindFormat(&aacf); medi != nil && aacf.Config != nil {
+		m.audioMedia, m.audioFormat = medi, aacf
+		medias = append(medias, medi)
+	} else {
+		log.Printf("[%s] kein AAC-Ton im Stream", s.Name)
+	}
+
+	if err := c.SetupAll(desc.BaseURL, medias); err != nil {
+		return err
+	}
+	if err := m.setup(c); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.since = time.Now()
+	m.mu.Unlock()
+	_, err = c.Play(nil)
+	return err
+}
+
+// requestTimeout is how long an RTSP request may take.
+const requestTimeout = 25 * time.Second
+
+// deviceGate lets only one connection at a time talk to a device while it is
+// being set up. The Reolink NVR handles RTSP requests one after the other:
+// while it works on a DESCRIBE (seen taking ~9 s) it answers nothing else and
+// holds back the pictures of its running streams too. Parallel setups only
+// made every request wait longer, and the held-back pictures looked like
+// stalled streams, which reconnected and blocked the NVR again.
+type deviceGate struct {
+	sem chan struct{}
+
+	mu       sync.Mutex
+	busy     int       // setups in progress
+	lastBusy time.Time // when the last one finished
+}
+
+var (
+	gatesMu sync.Mutex
+	gates   = map[string]*deviceGate{}
+)
+
+func gateFor(host string) *deviceGate {
+	gatesMu.Lock()
+	defer gatesMu.Unlock()
+	g := gates[host]
+	if g == nil {
+		g = &deviceGate{sem: make(chan struct{}, 1)}
+		gates[host] = g
+	}
+	return g
+}
+
+func (g *deviceGate) acquire(ctx context.Context) error {
+	select {
+	case g.sem <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	g.mu.Lock()
+	g.busy++
+	g.mu.Unlock()
+	return nil
+}
+
+func (g *deviceGate) release() {
+	g.mu.Lock()
+	g.busy--
+	g.lastBusy = time.Now()
+	g.mu.Unlock()
+	<-g.sem
+}
+
+// quietSince returns since when the device was free to send pictures: zero
+// while a setup is in progress.
+func (g *deviceGate) quietSince() (time.Time, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.lastBusy, g.busy == 0
+}
+
 // muxer converts RTP access units into fMP4 fragments, one sample per fragment
 // for low latency.
 type muxer struct {
 	src       *Source
 	gen       int
 	activated chan struct{}
+	gate      *deviceGate
 	base      int64 // output time of this connection's first frame (90 kHz)
 
 	videoMedia  *description.Media
@@ -516,19 +615,32 @@ const (
 )
 
 // stalled reports when no picture arrived for too long.
+// Time in which the device was busy setting up another connection doesn't
+// count: it holds back pictures meanwhile (see deviceGate).
 func (m *muxer) stalled() error {
+	free, ok := m.gate.quietSince()
+	if !ok {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.lastVideo.IsZero() {
-		if time.Since(m.since) > firstFrameTimeout {
+		if time.Since(later(m.since, free)) > firstFrameTimeout {
 			return fmt.Errorf("kein Bild nach %v", firstFrameTimeout)
 		}
 		return nil
 	}
-	if time.Since(m.lastVideo) > frameTimeout {
+	if time.Since(later(m.lastVideo, free)) > frameTimeout {
 		return fmt.Errorf("%w seit %v", errStalled, frameTimeout)
 	}
 	return nil
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // dtsError logs the first few timestamp errors of a connection.

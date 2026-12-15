@@ -1,5 +1,7 @@
 # builds (binaries go into GitHub releases, never into git)
 dist/
+# written by scripts/licenses.go on every build
+web/licenses.txt
 
 # local settings and secrets
 config.json

@@ -19,6 +19,8 @@ import (
 //
 //	"dpapi:..."  Windows: encrypted with the Windows user account (DPAPI). Only
 //	             this user on this computer can decrypt it.
+//	"dpapim:..." Windows, while ReoMan runs as a service: DPAPI bound to this
+//	             computer, so the service account can decrypt it too.
 //	"aes:..."    Mac/Linux: AES-256-GCM with a random key in reoman.key next to
 //	             the config.
 //
@@ -27,17 +29,19 @@ import (
 // passwords to connect.
 
 const (
-	prefixDPAPI = "dpapi:"
-	prefixAES   = "aes:"
+	prefixDPAPI  = "dpapi:"
+	prefixDPAPIM = "dpapim:"
+	prefixAES    = "aes:"
 )
 
 type secrets struct {
 	keyFile string
 	key     []byte // AES key, loaded on first use
+	machine bool   // Windows: seal for this computer (service) instead of the user
 }
 
 func isSealed(s string) bool {
-	return strings.HasPrefix(s, prefixDPAPI) || strings.HasPrefix(s, prefixAES)
+	return strings.HasPrefix(s, prefixDPAPI) || strings.HasPrefix(s, prefixDPAPIM) || strings.HasPrefix(s, prefixAES)
 }
 
 func (s *secrets) seal(plain string) (string, error) {
@@ -45,9 +49,12 @@ func (s *secrets) seal(plain string) (string, error) {
 		return "", nil
 	}
 	if dpapiAvailable {
-		b, err := dpapiProtect([]byte(plain))
+		b, err := dpapiProtect([]byte(plain), s.machine)
 		if err != nil {
 			return "", err
+		}
+		if s.machine {
+			return prefixDPAPIM + b64(b), nil
 		}
 		return prefixDPAPI + b64(b), nil
 	}
@@ -66,11 +73,12 @@ func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
 
 func (s *secrets) open(sealed string) (string, error) {
 	switch {
-	case strings.HasPrefix(sealed, prefixDPAPI):
+	case strings.HasPrefix(sealed, prefixDPAPI), strings.HasPrefix(sealed, prefixDPAPIM):
 		if !dpapiAvailable {
 			return "", errors.New("mit Windows verschluesselt, hier nicht lesbar")
 		}
-		b, err := base64.StdEncoding.DecodeString(sealed[len(prefixDPAPI):])
+		_, data, _ := strings.Cut(sealed, ":")
+		b, err := base64.StdEncoding.DecodeString(data)
 		if err != nil {
 			return "", err
 		}

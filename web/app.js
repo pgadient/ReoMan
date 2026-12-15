@@ -206,6 +206,9 @@ class Tile {
     this.el = $('#tile-tpl').content.firstElementChild.cloneNode(true);
     applyI18n(this.el);
     this.video = this.el.querySelector('video');
+    // a cloned <video muted> is not muted (the attribute only counts when the
+    // page is parsed), and Chrome on Android then refuses to start it without a tap
+    this.video.muted = true;
     this.levelEl = this.el.querySelector('.level');
     this.lastEl = this.el.querySelector('.last');
 
@@ -228,7 +231,7 @@ class Tile {
     });
     this.keepBtn = this.el.querySelector('.keep');
     this.keepBtn.addEventListener('click', () => this.toggleKeep());
-    this.video.addEventListener('click', () => this.el.classList.toggle('big'));
+    this.video.addEventListener('click', () => { this.el.classList.toggle('big'); fitGrid(); });
 
     this.noiseFloor = -60;
     this.loudSince = 0;
@@ -470,7 +473,7 @@ class Player {
           if (v.readyState >= 2 && stuck < 2500) {
             started = true;
             this.wakeTries = 0;
-            this.tile.setState('live', this.blocked ? (v.paused ? tr('st.tapPlay') : tr('st.tapSound')) : '');
+            this.tile.setState('live', '');
           } else if (this.tile.el.dataset.state === 'live' && stuck > 3000) {
             this.tile.setState('connecting', tr('st.waking'));
           }
@@ -563,8 +566,7 @@ class Player {
       else if (this.tile.el.dataset.state === 'live') {
         // data arrives but no picture: say why, so it can be reported
         const b = v.buffered;
-        const hint = this.blocked ? (v.paused ? tr('st.tapPlay') : tr('st.tapSound'))
-          : now - started > 6000 && v.readyState < 2 ? tr('st.noPicture', v.readyState,
+        const hint = !this.blocked && now - started > 6000 && v.readyState < 2 ? tr('st.noPicture', v.readyState,
             b.length ? tr('st.buf', b.start(0).toFixed(1), b.end(b.length - 1).toFixed(1)) : tr('st.bufEmpty'),
             v.paused ? tr('st.paused') : tr('st.running'))
           : '';
@@ -678,7 +680,38 @@ function sync() {
   }
   $('#empty').hidden = tiles.size > 0;
   mix.update();
+  fitGrid();
 }
+
+// Choose the number of columns so that all video tiles fit on the screen at the
+// largest size (a 2×2 view on a tablet would otherwise cut off the lower row).
+// A zoomed tile and the audio-only cards keep the free flowing layout.
+function fitGrid() {
+  const grid = $('#grid');
+  const n = tiles.size;
+  if (!n || mode() !== 'video' || grid.querySelector('.tile.big')) {
+    grid.style.gridTemplateColumns = '';
+    grid.style.justifyContent = '';
+    return;
+  }
+  const cs = getComputedStyle(grid);
+  const gap = parseFloat(cs.columnGap) || 0;
+  const W = grid.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = window.innerHeight - (grid.getBoundingClientRect().top + window.scrollY)
+    - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  let best = 0, cols = 1;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c);
+    const w = Math.min((W - (c - 1) * gap) / c, ((H - (r - 1) * gap) / r) * 16 / 9);
+    if (w > best + 0.5) { best = w; cols = c; }
+  }
+  // too small for the buttons (a phone with several cameras): scroll instead
+  const fits = best >= Math.min(W, 320);
+  grid.style.gridTemplateColumns = fits ? `repeat(${cols}, ${Math.floor(best)}px)` : '';
+  grid.style.justifyContent = fits ? 'center' : '';
+}
+window.addEventListener('resize', fitGrid);
+new ResizeObserver(() => fitGrid()).observe(document.querySelector('header'));
 
 setInterval(() => {
   if (mode() !== 'video') return;
@@ -772,7 +805,61 @@ async function loadDevices() {
   }
 }
 
-$('#devbtn').addEventListener('click', () => { loadDevices(); $('#devices').showModal(); });
+$('#devbtn').addEventListener('click', () => { loadDevices(); loadAutostart(); $('#devices').showModal(); });
+
+// ---- start with the computer ------------------------------------------------------
+
+let autostart = { supported: false, enabled: false };
+
+function autoMsg(text, ok) {
+  const p = $('#automsg');
+  p.textContent = text;
+  p.className = 'msg ' + (ok === true ? 'ok' : ok === false ? 'bad' : '');
+  p.hidden = !text;
+}
+
+function autoTexts() {
+  const b = $('#autostart');
+  const on = autostart.enabled;
+  b.innerHTML = icon('power') + `<span class="lbl">${tr('auto.title')}</span><span class="knob"></span>`;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-checked', on);
+  b.disabled = !autostart.supported;
+  const hint = autostart.supported ? [tr('auto.' + autostart.kind)] : [tr('auto.unsupported')];
+  if (autostart.note === 'no-linger') hint.push(tr('auto.noLinger'));
+  $('#autohint').textContent = hint.join(' ');
+}
+
+async function loadAutostart() {
+  try { autostart = await api('/api/autostart'); } catch { /* keep the last state */ }
+  autoTexts();
+}
+
+$('#autostart').addEventListener('click', async () => {
+  const b = $('#autostart');
+  const on = !autostart.enabled;
+  b.disabled = true;
+  autoMsg(on && autostart.kind === 'windows-service' && !autostart.managed ? tr('auto.confirm') : tr('auto.working'));
+  try {
+    const r = await api('/api/autostart', { method: 'POST', body: { on } });
+    autostart = r;
+    autoTexts();
+    if (!r.ok) {
+      autoMsg(r.error === 'cancelled' ? tr('auto.cancelled') : tr('auto.failed', r.error), false);
+    } else if (r.restart) {
+      // the service takes over the port: wait for it, then reload
+      autoMsg(tr('auto.restarting'), true);
+      await sleep(3000);
+      for (let i = 0; i < 40; i++) {
+        try { await api('/api/info'); location.reload(); return; } catch { await sleep(1000); }
+      }
+      autoMsg(tr('upd.noAnswer'), false);
+    } else {
+      autoMsg(on ? tr('auto.on') : tr('auto.off'), true);
+    }
+  } catch (err) { autoMsg('✗ ' + err.message, false); }
+  b.disabled = !autostart.supported;
+});
 
 $('#scan').addEventListener('click', async () => {
   const btn = $('#scan');
@@ -836,7 +923,7 @@ function showUpdate(u) {
   if (!u) return;
   lastUpdate = u;
   const v = u.version === 'dev' ? tr('upd.dev') : u.version;
-  $('#version').textContent = v;
+  $('#version').textContent = 'ReoMan ' + v;
   document.title = 'ReoMan ' + v;
   const latest = u.latest;
   const badge = $('#updbadge');
@@ -1000,6 +1087,7 @@ $('#bugbtn').addEventListener('click', () => {
 function refreshTexts() {
   soundTexts();
   modeTexts();
+  autoTexts();
   showUpdate(lastUpdate);
   renderPicker();
   if ($('#devices').open) loadDevices();

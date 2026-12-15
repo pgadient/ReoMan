@@ -4,6 +4,8 @@ Mehrere Reolink-Kameras gleichzeitig im Browser ansehen **und hören**. Der Ton
 aller gewählten Kameras läuft gemischt. Wenn eine Akku-Kamera einschläft,
 verbindet sich die Seite automatisch neu.
 
+*Unabhängiges Open-Source-Projekt, nicht von Reolink.*
+
 [![Buy me a coffee](https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/pascalmontico)
 
 - Bild und Ton von allen gewählten Kameras gleichzeitig, mit Lautstärke pro Kamera (bis 300 %)
@@ -12,7 +14,7 @@ verbindet sich die Seite automatisch neu.
 - Automatischer Neuaufbau, wenn ein Stream abbricht (Argus-Standby)
 - Geräte im Netzwerk suchen und direkt auf der Webseite einrichten, mit Verbindungstest
 - Akkustand und Schlafstatus der Akku-Kameras
-- Dauerbetrieb pro Kamera (☀ „Bleibt wach“): hält die Kamera wach, auch ohne Zuschauer
+- Dauerbetrieb pro Kamera (☀ „Kamera-Standby verhindern“): hält die Kamera wach, auch ohne Zuschauer
 - Update mit einem Klick direkt auf der Webseite, „Fehler melden“ mit Logs (ohne Passwörter)
 - Eine einzige Programmdatei, keine Cloud. Läuft auf Windows, Mac und Linux (auch Raspberry Pi)
 
@@ -49,9 +51,18 @@ und diesen hier verwenden.
 6. Unter **📷 Kameras** die gewünschten Kameras wählen, dann den **Ton**-Schalter oben einschalten.
    Der Ton ist am Anfang aus, weil Browser Ton erst nach einem Tipp erlauben.
 
-Auf Mac/Linux muss die Datei einmal ausführbar gemacht werden:
-`chmod +x reoman-mac-apple`. Auf dem Mac beim ersten Start zusätzlich
-Rechtsklick → „Öffnen“, weil die Datei nicht von Apple signiert ist.
+Auf Linux muss die Datei einmal ausführbar gemacht werden: `chmod +x reoman-linux-arm64`.
+Auf einem Linux-Desktop (z. B. Ubuntu) trägt sich ReoMan beim Start mit seinem Icon ins App-Menü
+ein (`~/.local/share/applications/reoman.desktop`), danach startet man es von dort.
+
+**Mac:** aus dem Release `ReoMan-<Version>-macos-arm64.tar.gz` (M1 und neuer) oder
+`…-macos-x64.tar.gz` (Intel) laden und entpacken. Darin liegt `ReoMan.app`. ReoMan ist nicht von
+Apple signiert, deshalb blockiert macOS den ersten Start. Einmal im Terminal
+`bash ~/Downloads/ReoMan/install.command` ausführen (Pfad zum entpackten Ordner): Das hebt die
+Sperre auf, verschiebt ReoMan auf Wunsch nach „Programme“ und startet es. Die Einstellungen liegen
+auf dem Mac in `~/Library/Application Support/ReoMan`; beim ersten Start öffnet sich dort
+`config.json` in TextEdit für das Passwort. Mehr dazu in
+[README-macos.txt](packaging/macos/README-macos.txt), das auch im Archiv liegt.
 
 ## Ton bei gesperrtem Handy
 
@@ -124,8 +135,8 @@ einstellen. Daneben wählt man das Aussehen: ◐ automatisch (folgt dem Hell/Dun
 Systems), ☀ hell oder ☾ dunkel. Die Texte stehen in `web/i18n.js`.
 
 Die Schalter zeigen ihren Zustand: **Ton** ist ein Schiebeschalter (grün = an), „Bild + Ton“ /
-„Nur Ton“ markiert die gewählte Ansicht, und auf jeder Kachel zeigt ☀ „Bleibt wach“ bzw.
-☾ „Darf schlafen“, ob der Dauerbetrieb an ist.
+„Nur Ton“ markiert die gewählte Ansicht, und auf jeder Kachel zeigt ☀ „Kamera-Standby verhindern“ bzw.
+☾ „Kamera-Standby erlauben“, ob der Dauerbetrieb an ist.
 
 ## Version und Updates
 
@@ -136,7 +147,8 @@ Updates suchen.
 
 - ReoMan schaut kurz nach dem Start und dann alle 12 Stunden auf GitHub (`pgadient/ReoMan`) nach.
 - **Automatisch** installiert wird nur, wenn gerade niemand zuschaut oder zuhört. ReoMan ersetzt
-  dann seine Programmdatei (gleicher Name) und startet im selben Fenster neu.
+  dann seine Programmdatei (gleicher Name) und startet im selben Fenster neu (als Dienst
+  startet ihn das System neu).
   Ausschalten: `"auto_update": false` in `config.json`.
 - Geprüft wird: Download nur von GitHub über HTTPS (auch nach Weiterleitungen), die SHA-256-Prüfsumme
   muss zu der passen, die GitHub für die Datei angibt, und es muss ein vollständiges Programm für
@@ -145,11 +157,35 @@ Updates suchen.
 - Auf dem Mac wird nur angezeigt, dass es eine neue Version gibt (die Datei ist nicht von Apple
   signiert, darum dort von Hand ersetzen).
 
-## Automatisch starten (Windows)
+## Mit dem Computer starten
 
-Aufgabenplanung → Einfache Aufgabe erstellen → Trigger „Beim Start des Computers“ →
-Programm starten → `reoman-windows-amd64.exe`, „Starten in“ = der Ordner mit der `config.json`.
-In den Eigenschaften „Unabhängig von der Benutzeranmeldung ausführen“ wählen.
+Unter ⚙ → **Programm** → **Mit dem Computer starten** einschalten. ReoMan läuft dann im
+Hintergrund, ohne offenes Fenster, und startet nach einem Absturz oder Update von selbst neu.
+
+| System | Wie | Startet |
+|---|---|---|
+| Windows | Windows-Dienst „ReoMan“ | mit dem Computer, auch ohne Anmeldung |
+| Mac | LaunchAgent (`~/Library/LaunchAgents/io.github.pgadient.reoman.plist`) | beim Anmelden |
+| Linux als root | systemd-Dienst `reoman.service` | mit dem Computer |
+| Linux als Benutzer | systemd-Benutzerdienst `reoman.service` | mit dem Computer, wenn „linger“ erlaubt ist, sonst beim Anmelden |
+
+**Windows im Detail:**
+
+- Beim Einschalten fragt Windows **einmal am Computer** nach Administratorrechten (auch wenn
+  der Schalter auf dem Handy gedrückt wurde). Danach schliesst sich das ReoMan-Fenster, der
+  Dienst übernimmt und die Seite lädt neu.
+- Der Dienst läuft mit einem eigenen, eingeschränkten Konto (`NT SERVICE\ReoMan`), **nicht** als
+  Administrator oder SYSTEM. Er bekommt nur Schreibrechte auf den ReoMan-Ordner (Konfiguration,
+  Logs, Updates), Leserechte auf den ffmpeg-Ordner und das Recht, seinen eigenen Dienst zu
+  entfernen.
+- Die Geräte-Passwörter werden dafür an **diesen Computer** statt an das Benutzerkonto gebunden
+  (`"dpapim:…"`, `"machine_secrets": true` in `config.json`), sonst könnte der Dienst sie nicht
+  lesen.
+- Ausschalten geht ohne Administratorrechte. ReoMan läuft dann weiter, bis der Computer neu
+  startet. Beim nächsten normalen Start werden die Passwörter wieder ans Benutzerkonto gebunden.
+- Läuft der Dienst schon, beendet sich ein von Hand gestartetes ReoMan mit einem Hinweis.
+- Von Hand (als Administrator): `reoman-windows-amd64.exe -service install` bzw.
+  `-service uninstall`.
 
 ## Sicherheit
 
@@ -163,7 +199,8 @@ In den Eigenschaften „Unabhängig von der Benutzeranmeldung ausführen“ wäh
     Ändern: bei `"password"` ein neues eintragen und ReoMan neu starten. Es wird dann sofort
     wieder durch den Hash ersetzt.
   - Geräte-Passwörter sind verschlüsselt. Unter Windows mit **DPAPI**, also an das
-    Windows-Benutzerkonto auf diesem Computer gebunden (`"dpapi:…"`). Auf Mac/Linux mit
+    Windows-Benutzerkonto auf diesem Computer gebunden (`"dpapi:…"`), als Windows-Dienst an
+    diesen Computer (`"dpapim:…"`, siehe „Mit dem Computer starten“). Auf Mac/Linux mit
     AES-256-GCM und einem Zufallsschlüssel in `reoman.key` (`"aes:…"`).
   - Eine ältere `config.json` mit Klartext wird beim ersten Start automatisch umgewandelt.
   - Wird die Konfiguration auf einen anderen Computer oder Benutzer kopiert, sind die
@@ -191,6 +228,13 @@ Go installieren (`winget install GoLang.Go`), dann im Ordner:
 Alle Versionen landen in `dist\`. Jeder Build bekommt die nächste Version (0.1.0, 0.1.1, …), die
 letzte steht in `VERSION`.
 
+Icons: Die Vorlagen liegen in `assets/icons/`. Nach einer Änderung dort:
+
+- `python scripts/make_icons.py` (braucht Pillow) erzeugt die Icons der Webseite in `web/icons/`
+  (daraus auch das Icon im Linux-App-Menü) und `packaging/macos/reoman.icns` für `ReoMan.app`.
+- `python scripts/make_syso.py` (ohne Zusatzpakete) erzeugt `rsrc_windows_*.syso`, das Icon des
+  Windows-Programms. `go build` bindet diese Dateien von selbst ein.
+
 Release veröffentlichen: committen, dann einen Tag mit der Nummer aus `VERSION` setzen und beides
 pushen:
 
@@ -206,6 +250,14 @@ usw. und `SHA256SUMS.txt`. Die Namen nicht ändern, das Update sucht genau danac
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE).
+
+ReoMan enthält Open-Source-Bibliotheken (MIT- und BSD-Lizenz, u. a. gortsplib, mediacommon,
+pion). Ihre Lizenztexte sind ins Programm eingebaut: auf der Webseite unten
+„Open-Source-Lizenzen“. Beim Bauen schreibt `go run scripts/licenses.go` sie nach
+`web/licenses.txt`.
+
+ReoMan ist ein unabhängiges Projekt und gehört nicht zu Reolink. „Reolink“ ist eine Marke
+ihres Inhabers und wird hier nur genannt, um zu sagen, mit welchen Geräten ReoMan funktioniert.
 
 ## Fehler melden
 

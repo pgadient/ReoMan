@@ -5,12 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0f17">
 <title>ReoMan</title>
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 <script src="prefs.js"></script>
 </head>
 <body class="login">
 <div id="prefs" class="prefs corner"></div>
 <form method="post" action="/login">
+  <img class="logo" src="/icons/icon.svg" alt="" width="64" height="64">
   <h1>ReoMan</h1>
   <input type="password" name="password" data-i18n-placeholder="login.password" autocomplete="current-password" autofocus required>
   <button class="primary" data-i18n="login.button"></button>

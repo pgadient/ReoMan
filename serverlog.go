@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -24,9 +23,19 @@ func openServerLog(dir string) {
 		log.Printf("server.log: %v", err)
 		return
 	}
-	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	log.SetOutput(logWriter{f})
 	if err := debug.SetCrashOutput(f, debug.CrashOptions{}); err != nil {
 		log.Printf("server.log: %v", err)
 	}
 	log.Printf("ReoMan %s gestartet (PID %d)", version, os.Getpid())
+}
+
+// logWriter writes to the file and, where there is one, the console. A Windows
+// service has no console: writing to stderr fails there, and io.MultiWriter would
+// stop at that error before the file.
+type logWriter struct{ f *os.File }
+
+func (w logWriter) Write(p []byte) (int, error) {
+	os.Stderr.Write(p) //nolint:errcheck
+	return w.f.Write(p)
 }

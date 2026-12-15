@@ -10,6 +10,7 @@ if [ -f VERSION ]; then
 fi
 echo "ReoMan $VER"
 export CGO_ENABLED=0
+go run scripts/licenses.go
 go vet ./...
 go test ./...
 rm -rf dist/release
@@ -26,5 +27,22 @@ build darwin  arm64 "" reoman-mac-apple         macos-arm64
 build linux   amd64 "" reoman-linux-amd64       linux-x86_64
 build linux   arm64 "" reoman-linux-arm64       linux-aarch64
 build linux   arm   7  reoman-linux-armv7       linux-armv7
+# Mac: a folder "ReoMan" with ReoMan.app (program, icon, Info.plist), install.command
+# and README-macos.txt as .tar.gz
+macpkg() {
+	echo "-> dist/release/ReoMan-$VER-$2.tar.gz"
+	tmp=$(mktemp -d)
+	app="$tmp/ReoMan/ReoMan.app/Contents"
+	mkdir -p "$app/MacOS" "$app/Resources"
+	cp "dist/$1" "$app/MacOS/reoman"
+	cp packaging/macos/reoman.icns "$app/Resources/"
+	sed "s/@VERSION@/$VER/g" packaging/macos/Info.plist > "$app/Info.plist"
+	cp packaging/macos/install.command packaging/macos/README-macos.txt "$tmp/ReoMan/"
+	chmod 755 "$app/MacOS/reoman" "$tmp/ReoMan/install.command"
+	tar -czf "dist/release/ReoMan-$VER-$2.tar.gz" -C "$tmp" ReoMan
+	rm -rf "$tmp" "dist/release/ReoMan-$VER-$2"
+}
+macpkg reoman-mac-apple macos-arm64
+macpkg reoman-mac-intel macos-x64
 echo "$VER" > VERSION
 echo "Fertig: ReoMan $VER in dist/"
