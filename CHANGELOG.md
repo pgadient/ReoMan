@@ -3,7 +3,7 @@
 Newest version first. A version's section becomes the text of its GitHub release
 (see `.github/workflows/release.yml`). Add a section `## <version>` before every release.
 
-## 0.1.33
+## 0.1.34
 
 - First start without editing files: the web page asks for its password. From another device
   (e.g. a Raspberry Pi without a screen) it needs the one-time setup code that ReoMan prints

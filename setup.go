@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"fmt"
 	"io/fs"
 	"log"
 	"net"
@@ -109,6 +110,17 @@ func (a *app) startSetup() {
 	a.setupCode = newSetupCode()
 	log.Printf("Erster Start: Passwort fuer die Webseite festlegen unter %s", localURL(a.cfg.Listen))
 	log.Printf("Von einem anderen Geraet (http://<IP dieses Computers>:<Port>) braucht es dazu den Code %s", a.setupCode)
+	// and as a box that stands out in the console window (or the systemd journal)
+	line := strings.Repeat("=", 64)
+	fmt.Printf("\n%s\n  ReoMan: erster Start / first start\n\n  Passwort festlegen / set password:  %s\n  Von einem anderen Geraet / from another device:\n    http://<IP dieses Computers>:%s  +  Code  %s\n%s\n\n",
+		line, localURL(a.cfg.Listen), listenPort(a.cfg.Listen), a.setupCode, line)
+}
+
+func listenPort(listen string) string {
+	if _, port, err := net.SplitHostPort(listen); err == nil {
+		return port
+	}
+	return "8080"
 }
 
 func (a *app) handleSetup(w http.ResponseWriter, r *http.Request) {

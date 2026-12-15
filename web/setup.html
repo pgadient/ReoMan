@@ -20,8 +20,9 @@
   <p class="hint" data-i18n="setup.intro"></p>
   <input type="password" name="password" data-i18n-placeholder="setup.password" autocomplete="new-password" minlength="6" autofocus required>
   <input type="password" name="password2" data-i18n-placeholder="setup.password2" autocomplete="new-password" minlength="6" required>
-  <div id="codebox" hidden>
-    <p class="hint" data-i18n="setup.codeHint"></p>
+  <div id="codebox" class="notice" hidden>
+    <strong data-i18n="setup.codeTitle"></strong>
+    <p data-i18n-html="setup.codeHint"></p>
     <input name="code" data-i18n-placeholder="setup.code" autocomplete="off" autocapitalize="characters" spellcheck="false">
   </div>
   <button class="primary" data-i18n="setup.button"></button>
