@@ -51,7 +51,8 @@ type configFile struct {
 	FFmpeg string `json:"ffmpeg,omitempty"`
 
 	// Install new versions from GitHub on its own while nobody is watching.
-	// Default: on.
+	// Default: off; new versions are only shown, one click installs them.
+	// Switched on the settings page.
 	AutoUpdate *bool `json:"auto_update,omitempty"`
 
 	// Where "Report bug" mails go. Default: debug@pcproblem.ch.
@@ -234,7 +235,14 @@ func (c *Config) supportEmail() string {
 func (c *Config) autoUpdate() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.AutoUpdate == nil || *c.AutoUpdate
+	return c.AutoUpdate != nil && *c.AutoUpdate
+}
+
+func (c *Config) setAutoUpdate(on bool) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.AutoUpdate = &on
+	return c.save()
 }
 
 func (c *Config) putDevice(d DeviceConfig) error {

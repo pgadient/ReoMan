@@ -32,7 +32,8 @@ README under *Sicherheit*. In short:
   GitHub over HTTPS and checked against the SHA-256 checksum GitHub lists for
   the file. Releases are built by GitHub Actions from the tagged source code.
   Whoever can publish a release here can ship an update, so the account is
-  protected with two-factor authentication.
+  protected with two-factor authentication. New versions are only shown and
+  installed with a click; installing on its own is off unless switched on.
 - **Supply chain.** Few dependencies, checked through `go.sum` and Dependabot.
   CI actions are pinned to commit SHAs.
 

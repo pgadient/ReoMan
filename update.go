@@ -301,7 +301,8 @@ func (a *app) inUse() bool {
 }
 
 // updateLoop looks for a new version after the start and then twice a day.
-// With auto_update on, it installs it once nobody is watching.
+// A new version is only shown (one click installs it); with auto_update on
+// (off by default) it is installed once nobody is watching.
 func (a *app) updateLoop() {
 	if version == "dev" {
 		return
@@ -371,15 +372,17 @@ func (a *app) restart(exe string) {
 type updateJSON struct {
 	Version   string       `json:"version"`
 	CanUpdate bool         `json:"can_update"`
+	Auto      bool         `json:"auto"` // installs new versions on its own
 	Latest    *releaseInfo `json:"latest"`
 	Error     string       `json:"error,omitempty"`
 	Checked   string       `json:"checked,omitempty"`
 }
 
 func (a *app) updateStatus() updateJSON {
+	auto := a.cfg.autoUpdate()
 	a.upd.mu.Lock()
 	defer a.upd.mu.Unlock()
-	s := updateJSON{Version: version, CanUpdate: canSelfUpdate(), Latest: a.upd.latest, Error: a.upd.lastErr}
+	s := updateJSON{Version: version, CanUpdate: canSelfUpdate(), Auto: auto, Latest: a.upd.latest, Error: a.upd.lastErr}
 	if !a.upd.checked.IsZero() {
 		s.Checked = a.upd.checked.Format("02.01.2006 15:04")
 	}
@@ -395,6 +398,23 @@ func (a *app) handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Update-Pruefung fehlgeschlagen: "+err.Error(), http.StatusBadGateway)
 		return
 	}
+	writeJSON(w, a.updateStatus())
+}
+
+// handleUpdateAuto switches automatic installing on or off.
+func (a *app) handleUpdateAuto(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+		http.Error(w, "ungültige Anfrage", http.StatusBadRequest)
+		return
+	}
+	if err := a.cfg.setAutoUpdate(body.On); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	log.Printf("Automatische Updates: %v", body.On)
 	writeJSON(w, a.updateStatus())
 }
 

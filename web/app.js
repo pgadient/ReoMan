@@ -941,7 +941,24 @@ function showUpdate(u) {
   if (u.checked) text.push(tr('upd.checked', u.checked));
   if (u.error) text.push(tr('upd.error', tServer(u.error)));
   $('#updinfo').textContent = text.join(' ');
+
+  const auto = $('#autoupd');
+  $('#autoupdrow').hidden = !u.can_update || u.version === 'dev';
+  auto.innerHTML = icon('download') + `<span class="lbl">${tr('upd.auto')}</span><span class="knob"></span>`;
+  auto.title = tr('upd.autoHint');
+  auto.classList.toggle('on', !!u.auto);
+  auto.setAttribute('aria-checked', !!u.auto);
 }
+
+$('#autoupd').addEventListener('click', async () => {
+  const b = $('#autoupd');
+  b.disabled = true;
+  try {
+    showUpdate(await api('/api/update/auto', { method: 'POST', body: { on: !lastUpdate?.auto } }));
+    updMsg(tr(lastUpdate.auto ? 'upd.autoOn' : 'upd.autoOff'), true);
+  } catch (err) { updMsg('✗ ' + err.message, false); }
+  b.disabled = false;
+});
 
 function updMsg(text, ok) {
   const p = $('#updmsg');

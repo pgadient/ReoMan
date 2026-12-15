@@ -4,7 +4,7 @@ Neueste Version zuerst. Der Abschnitt einer Version wird beim Release als Text a
 übernommen (siehe `.github/workflows/release.yml`). Vor jedem Release hier einen Abschnitt
 `## <Version>` ergänzen.
 
-## 0.1.30
+## 0.1.31
 
 Erste öffentliche Version.
 
@@ -20,4 +20,6 @@ Erste öffentliche Version.
 - Programm-Icons für Windows, Mac (ReoMan.app) und Linux (App-Menü)
 - Kachelansicht passt sich an Tablets an
 - Sprachen: Deutsch, Schweizerdeutsch, Englisch, Französisch, Italienisch, Spanisch, Portugiesisch
-- Updates von GitHub (Windows und Linux automatisch, Mac mit Hinweis)
+- Updates von GitHub: neue Versionen werden angezeigt und mit einem Klick installiert
+  (Windows und Linux; Mac mit Hinweis). Automatisch installieren lässt sich unter ⚙ → Programm
+  einschalten, standardmässig ist es aus.

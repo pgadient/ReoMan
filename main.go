@@ -164,6 +164,7 @@ func main() {
 	mux.Handle("GET /api/logs", api(a.handleLogs))
 	mux.Handle("POST /api/update/check", write(a.handleUpdateCheck))
 	mux.Handle("POST /api/update/install", write(a.handleUpdateInstall))
+	mux.Handle("POST /api/update/auto", write(a.handleUpdateAuto))
 	mux.Handle("GET /api/autostart", api(a.handleAutostart))
 	mux.Handle("POST /api/autostart", write(a.handleAutostartSet))
 

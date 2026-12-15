@@ -153,10 +153,12 @@ startet neu und lädt die Seite selbst neu. Unter ⚙ → **Programm** lässt si
 Updates suchen.
 
 - ReoMan schaut kurz nach dem Start und dann alle 12 Stunden auf GitHub (`pgadient/ReoMan`) nach.
-- **Automatisch** installiert wird nur, wenn gerade niemand zuschaut oder zuhört. ReoMan ersetzt
-  dann seine Programmdatei (gleicher Name) und startet im selben Fenster neu (als Dienst
-  startet ihn das System neu).
-  Ausschalten: `"auto_update": false` in `config.json`.
+  Eine neue Version wird nur angezeigt, installiert wird sie erst mit einem Klick.
+- **Automatisch installieren** ist standardmässig aus, weil dabei neuer Code ohne Rückfrage
+  läuft. Einschalten unter ⚙ → **Programm** → „Updates automatisch installieren“. Dann
+  installiert ReoMan neue Versionen, sobald gerade niemand zuschaut oder zuhört: Es ersetzt seine
+  Programmdatei (gleicher Name) und startet im selben Fenster neu (als Dienst startet ihn das
+  System neu). Der Schalter steht in `config.json` als `"auto_update"`.
 - Geprüft wird: Download nur von GitHub über HTTPS (auch nach Weiterleitungen), die SHA-256-Prüfsumme
   muss zu der passen, die GitHub für die Datei angibt, und es muss ein vollständiges Programm für
   dieses System sein. Bewusst **ohne** eigenen Signaturschlüssel, damit kein Schlüssel oder
