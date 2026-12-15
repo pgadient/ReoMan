@@ -84,10 +84,23 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            CHANGELOG.md
+            scripts/release-notes.sh
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ReoMan
           path: out
+      # The text: this version's section of CHANGELOG.md and which file is for
+      # which computer.
+      - name: Release notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: sh scripts/release-notes.sh "${TAG#v}" > notes.md
       - name: Create the release, or add the files to one written by hand
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,5 +110,5 @@ jobs:
             gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" out/* --repo "$GITHUB_REPOSITORY" \
-              --title "ReoMan $TAG" --generate-notes
+              --title "ReoMan ${TAG#v}" --notes-file notes.md
           fi

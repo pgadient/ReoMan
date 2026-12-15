@@ -28,17 +28,20 @@ und diesen hier verwenden.
 
 ## 2. Starten
 
-1. Die passende Datei aus `dist\` auf den Rechner kopieren, der laufen soll:
+1. Unter [Releases](https://github.com/pgadient/ReoMan/releases/latest) die passende Datei
+   herunterladen und auf den Rechner legen, der laufen soll:
 
    | Rechner | Datei |
    |---|---|
-   | Windows PC | `reoman-windows-amd64.exe` |
-   | Windows auf ARM (z. B. Surface Pro X) | `reoman-windows-arm64.exe` |
-   | Mac mit M1/M2/M3/M4 | `reoman-mac-apple` |
-   | Mac mit Intel | `reoman-mac-intel` |
-   | Linux PC / NAS | `reoman-linux-amd64` |
-   | Raspberry Pi 4/5 (64-bit) | `reoman-linux-arm64` |
-   | Älterer Raspberry Pi (32-bit) | `reoman-linux-armv7` |
+   | Windows PC | `ReoMan-<Version>-win-x64.exe` |
+   | Windows auf ARM (z. B. Surface Pro X) | `ReoMan-<Version>-win-arm64.exe` |
+   | Mac mit M1 und neuer | `ReoMan-<Version>-macos-arm64.tar.gz` |
+   | Mac mit Intel | `ReoMan-<Version>-macos-x64.tar.gz` |
+   | Linux PC / NAS | `ReoMan-<Version>-linux-x86_64` |
+   | Raspberry Pi 4/5 (64-bit) | `ReoMan-<Version>-linux-aarch64` |
+   | Älterer Raspberry Pi (32-bit) | `ReoMan-<Version>-linux-armv7` |
+
+   Selbst gebaut (siehe unten) liegen die gleichen Programme in `dist\`.
 
 2. Einmal starten. Dabei wird `config.json` daneben angelegt.
 3. In `config.json` bei `password` ein Passwort für die Webseite eintragen und nochmals starten.
@@ -51,7 +54,7 @@ und diesen hier verwenden.
 6. Unter **📷 Kameras** die gewünschten Kameras wählen, dann den **Ton**-Schalter oben einschalten.
    Der Ton ist am Anfang aus, weil Browser Ton erst nach einem Tipp erlauben.
 
-Auf Linux muss die Datei einmal ausführbar gemacht werden: `chmod +x reoman-linux-arm64`.
+Auf Linux muss die Datei einmal ausführbar gemacht werden, z. B. `chmod +x ReoMan-*-linux-aarch64`.
 Auf einem Linux-Desktop (z. B. Ubuntu) trägt sich ReoMan beim Start mit seinem Icon ins App-Menü
 ein (`~/.local/share/applications/reoman.desktop`), danach startet man es von dort.
 
