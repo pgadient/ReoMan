@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/bluenviron/gortsplib/v5 v5.6.7
 	github.com/bluenviron/mediacommon/v2 v2.9.7
-	github.com/pion/rtp v1.10.5
+	github.com/pion/rtp v1.10.6
 	golang.org/x/sys v0.48.0
 )
 
