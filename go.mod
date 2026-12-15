@@ -6,7 +6,7 @@ require (
 	github.com/bluenviron/gortsplib/v5 v5.6.7
 	github.com/bluenviron/mediacommon/v2 v2.9.7
 	github.com/pion/rtp v1.10.5
-	golang.org/x/sys v0.48.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
